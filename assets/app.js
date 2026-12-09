@@ -827,3 +827,163 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
   if (dlg && dlg.hasAttribute('data-auto')) openWelcome();
   else if (!T.done && T.steps && T.steps.length) setTimeout(start, 500);
 })();
+
+/* ---------- AI assistant panel ---------- */
+(function () {
+  'use strict';
+  const panel = document.getElementById('ai-panel');
+  const fab = document.querySelector('[data-ai-open]');
+  if (!panel || !fab) return;
+  const BK = window.BK || {};
+  const L = JSON.parse(panel.dataset.labels || '{}');
+  const log = panel.querySelector('[data-ai-log]');
+  const form = panel.querySelector('[data-ai-form]');
+  const input = form.querySelector('textarea');
+  const send = form.querySelector('button');
+  const KEY = 'bk-ai-' + panel.dataset.tenant;
+  let history = [];
+  try { history = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (_) { history = []; }
+  let busy = false;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function inline(s) {
+    return s
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, (m, t, href) => '<a href="' + BK.base + href + '">' + t + '</a>');
+  }
+  // Small, safe markdown: everything is escaped first; only internal links are kept.
+  function md(src) {
+    const lines = esc(src).split('\n');
+    let html = '';
+    let list = null;
+    let i = 0;
+    const closeList = () => { if (list) { html += '</' + list + '>'; list = null; } };
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+        closeList();
+        const cells = (l) => l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+        const head = cells(line);
+        html += '<div class="ai-table"><table><thead><tr>' + head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
+        i += 2;
+        while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+          html += '<tr>' + cells(lines[i]).map((c) => '<td' + (/^[−\-+]?[\d\s ]+([,.]\d+)?( kr)?$/.test(c) ? ' class="num"' : '') + '>' + inline(c) + '</td>').join('') + '</tr>';
+          i++;
+        }
+        html += '</tbody></table></div>';
+        continue;
+      }
+      let m;
+      if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) {
+        if (list !== 'ul') { closeList(); html += '<ul>'; list = 'ul'; }
+        html += '<li>' + inline(m[1]) + '</li>';
+      } else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+        if (list !== 'ol') { closeList(); html += '<ol>'; list = 'ol'; }
+        html += '<li>' + inline(m[1]) + '</li>';
+      } else if ((m = line.match(/^#{1,6}\s+(.*)$/))) {
+        closeList(); html += '<h4>' + inline(m[1]) + '</h4>';
+      } else if (line.trim() === '') {
+        closeList();
+      } else {
+        closeList(); html += '<p>' + inline(line) + '</p>';
+      }
+      i++;
+    }
+    closeList();
+    return html;
+  }
+
+  function bubble(role, text, drafts) {
+    const b = document.createElement('div');
+    b.className = 'ai-msg ai-' + role;
+    if (role === 'user') b.textContent = text;
+    else b.innerHTML = md(text);
+    (drafts || []).forEach((d) => {
+      const c = document.createElement('a');
+      c.className = 'ai-draft';
+      c.href = BK.base + d.url;
+      c.innerHTML = '<span class="ai-draft-badge">' + esc(L.draft) + '</span><strong>' + esc(d.description) + '</strong><span>' + esc(d.date) + ' · ' + esc(L.open_draft) + ' →</span>';
+      b.appendChild(c);
+    });
+    log.appendChild(b);
+    log.scrollTop = log.scrollHeight;
+    return b;
+  }
+
+  function render() {
+    log.innerHTML = '';
+    bubble('assistant', L.hello);
+    if (!history.length) {
+      const s = document.createElement('div');
+      s.className = 'ai-suggest';
+      (L.suggest || []).forEach((q) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = q;
+        b.addEventListener('click', () => ask(q));
+        s.appendChild(b);
+      });
+      log.appendChild(s);
+    }
+    history.forEach((h) => bubble(h.role, h.text, h.drafts));
+  }
+
+  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(history.slice(-30))); } catch (_) { /* full */ } }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true;
+    log.querySelector('.ai-suggest')?.remove();
+    const prior = history.map((h) => ({ role: h.role, text: h.text }));
+    history.push({ role: 'user', text });
+    bubble('user', text);
+    input.value = ''; grow();
+    const wait = document.createElement('div');
+    wait.className = 'ai-msg ai-assistant ai-wait';
+    wait.innerHTML = '<span class="ai-dots"><i></i><i></i><i></i></span> ' + esc(L.thinking);
+    log.appendChild(wait); log.scrollTop = log.scrollHeight;
+    const h1 = document.querySelector('.content h1');
+    try {
+      const res = await fetch(BK.base + '/api/assistant', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
+        body: JSON.stringify({ message: text, history: prior, page: { path: location.pathname.replace(BK.base, '') + location.search, title: document.title, heading: h1 ? h1.textContent.trim() : '' } }),
+      });
+      let json = {};
+      try { json = await res.json(); } catch (_) { /* ignore */ }
+      wait.remove();
+      if (!res.ok) throw new Error(json.error || res.statusText);
+      history.push({ role: 'assistant', text: json.reply, drafts: json.drafts || [] });
+      bubble('assistant', json.reply, json.drafts);
+    } catch (e) {
+      wait.remove();
+      history.pop();
+      const b = bubble('assistant', (L.error || 'Error') + ': ' + e.message);
+      b.classList.add('ai-error');
+      input.value = text; grow();
+    } finally {
+      busy = false; send.disabled = false; save();
+      input.focus();
+    }
+  }
+
+  function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; }
+  function open() {
+    panel.hidden = false; fab.setAttribute('aria-expanded', 'true'); document.body.classList.add('ai-open');
+    if (!log.childElementCount) render();
+    setTimeout(() => input.focus(), 50);
+  }
+  function close() { panel.hidden = true; fab.setAttribute('aria-expanded', 'false'); document.body.classList.remove('ai-open'); fab.focus(); }
+
+  fab.addEventListener('click', () => (panel.hidden ? open() : close()));
+  panel.querySelector('[data-ai-close]').addEventListener('click', close);
+  panel.querySelector('[data-ai-new]').addEventListener('click', () => { history = []; save(); render(); input.focus(); });
+  form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
+  input.addEventListener('input', grow);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden && !document.querySelector('dialog[open]')) close(); });
+  if (sessionStorage.getItem(KEY + '-open') === '1') open();
+  window.addEventListener('pagehide', () => sessionStorage.setItem(KEY + '-open', panel.hidden ? '0' : '1'));
+})();

@@ -167,6 +167,24 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     </div>
   </div>
 </dialog>
+<?php if (\App\Services\ReceiptAiService::enabled()): ?>
+<button type="button" class="ai-fab" data-ai-open aria-controls="ai-panel" aria-expanded="false"><span class="ai-spark">✦</span><span class="ai-fab-label"><?= e(t('assistant.open')) ?></span></button>
+<aside class="ai-panel" id="ai-panel" hidden aria-label="<?= e(t('assistant.title')) ?>" data-tenant="<?= (int) Tenant::id() ?>"
+  data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'draft' => t('assistant.draft_created'), 'open_draft' => t('assistant.open_draft'), 'suggest' => [t('assistant.s1'), t('assistant.s2'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">
+  <header class="ai-head">
+    <span class="ai-avatar">✦</span>
+    <div class="ai-head-text"><strong><?= e(t('assistant.title')) ?></strong><span><?= e(Tenant::current()['name']) ?></span></div>
+    <button type="button" class="ai-icon-btn" data-ai-new title="<?= e(t('assistant.new')) ?>" aria-label="<?= e(t('assistant.new')) ?>">↺</button>
+    <button type="button" class="ai-icon-btn" data-ai-close title="<?= e(t('assistant.close')) ?>" aria-label="<?= e(t('assistant.close')) ?>">×</button>
+  </header>
+  <div class="ai-log" data-ai-log aria-live="polite"></div>
+  <form class="ai-form" data-ai-form>
+    <textarea rows="1" name="message" placeholder="<?= e(t('assistant.placeholder')) ?>" aria-label="<?= e(t('assistant.placeholder')) ?>"></textarea>
+    <button type="submit" class="ai-send" title="<?= e(t('assistant.send')) ?>" aria-label="<?= e(t('assistant.send')) ?>">➤</button>
+  </form>
+  <p class="ai-foot"><?= e(t('assistant.foot')) ?></p>
+</aside>
+<?php endif; ?>
 <script type="application/json" id="tour-data"><?= json_encode(['page' => $tourPage, 'steps' => $tourSteps, 'done' => !empty($onb['tours'][$tourPage ?? '']), 'labels' => ['next' => t('tour.next'), 'skip' => t('tour.skip'), 'done' => t('tour.done'), 'back' => t('tour.back')]], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <?php endif; ?>
 <script>window.BK = { base: <?= json_encode(rtrim(url(''), '/')) ?>, locale: <?= json_encode(I18n::locale()) ?>, csrf: <?= json_encode(App\Core\Csrf::token()) ?> };</script>

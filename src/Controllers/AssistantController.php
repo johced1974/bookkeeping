@@ -1,0 +1,29 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Tenant;
+use App\Services\AssistantService;
+use App\Services\FiscalYearService;
+
+/** The AI assistant chat panel. Always scoped to the user's currently selected company. */
+final class AssistantController extends Controller
+{
+    public function chat(Request $r): Response
+    {
+        $this->tenant();
+        $tid = Tenant::id();
+        $year = null;
+        try {
+            $year = $this->year();
+        } catch (\Throwable) {
+            $year = FiscalYearService::current($tid);
+        }
+        $svc = new AssistantService($tid, Tenant::canWrite(), $year);
+        $result = $svc->chat((array) ($r->post['history'] ?? []), (string) ($r->post['message'] ?? ''), (array) ($r->post['page'] ?? []));
+        return Response::json($result);
+    }
+}

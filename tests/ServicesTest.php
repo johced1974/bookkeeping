@@ -308,3 +308,38 @@ test('possible duplicates: same amount within 3 days and 2 %', function () {
     assert_eq([], VoucherService::possibleDuplicates($t, $b, null, '2026-08-01', 104806));
     assert_eq([], VoucherService::possibleDuplicates($t, $b, null, '2026-07-20', 90000));
 });
+
+test('AI assistant tools only see the open company; drafts only, never posted', function () {
+    $a = make_company();
+    $uid = (int) Auth::id();
+    $b = TenantService::create(['name' => 'Annat AB', 'org_nr' => '556036-0793', 'vat_registered' => '1', 'vat_period' => 'quarter'], $uid, 2026);
+    $foreign = VoucherService::createPosted($b, v('2026-02-01', 'Hemlig', [[1930, '999', ''], [3001, '', '999']]));
+    $own = VoucherService::createPosted($a, v('2026-02-01', 'Egen', [[1930, '100', ''], [3001, '', '100']]));
+    $yearA = FiscalYearService::current($a);
+    $tool = function (App\Services\AssistantService $s, string $name, array $in) {
+        $m = new ReflectionMethod($s, 'runTool');
+        return $m->invoke($s, $name, $in);
+    };
+    $s = new App\Services\AssistantService($a, true, $yearA);
+    assert_throws_any(fn () => $tool($s, 'get_voucher', ['id' => $foreign]));
+    assert_eq('Egen', $tool($s, 'get_voucher', ['id' => $own])['description']);
+    $found = $tool($s, 'search_vouchers', ['query' => 'Hemlig']);
+    assert_eq([], $found['vouchers']);
+    $bal = $tool($s, 'account_balances', ['accounts' => '1930']);
+    assert_eq('100.00', $bal['accounts'][0]['closing']);
+    $d = $tool($s, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'Pennor', 'rows' => [['account' => 6110, 'debit' => 80, 'credit' => 0], ['account' => 2641, 'debit' => 20, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]]);
+    assert_eq('draft', Db::value('SELECT status FROM bookkeeping_vouchers WHERE id = ?', [$d['id']]));
+    assert_eq($a, (int) Db::value('SELECT tenant_id FROM bookkeeping_vouchers WHERE id = ?', [$d['id']]));
+    assert_throws_any(fn () => $tool($s, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'Obalans', 'rows' => [['account' => 6110, 'debit' => 80, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]]));
+    $ro = new App\Services\AssistantService($a, false, $yearA);
+    assert_throws_any(fn () => $tool($ro, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'X', 'rows' => []]));
+});
+
+test('AI usage cap per client', function () {
+    $t = make_company();
+    App\Services\AiUsageService::record($t, (object) ['inputTokens' => 1000000, 'outputTokens' => 1000000, 'cacheCreationInputTokens' => 0, 'cacheReadInputTokens' => 0]);
+    assert_eq(24.0, App\Services\AiUsageService::current($t)['cost_usd']);
+    App\Services\AiUsageService::assertWithinLimit($t);
+    App\Services\AiUsageService::record($t, (object) ['inputTokens' => 0, 'outputTokens' => 100000]);
+    assert_throws('ai.limit_reached', fn () => App\Services\AiUsageService::assertWithinLimit($t));
+});

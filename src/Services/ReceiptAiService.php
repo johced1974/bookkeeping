@@ -162,6 +162,7 @@ final class ReceiptAiService
             'additionalProperties' => false,
         ];
 
+        AiUsageService::assertWithinLimit($tenantId);
         @set_time_limit(180);
         $client = new Client(
             apiKey: (string) App::config('anthropic_api_key'),
@@ -189,6 +190,7 @@ final class ReceiptAiService
             throw new ValidationException('ai.timeout');
         }
 
+        AiUsageService::record($tenantId, $msg->usage ?? null);
         if ($msg->stopReason === 'refusal') {
             throw new ValidationException('ai.refused');
         }

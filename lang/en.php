@@ -291,5 +291,13 @@ $t += [
     'editor.dup_file' => 'This receipt is already attached to another voucher:', 'editor.dup_amount' => 'Possible duplicate: about the same amount and date as',
     'nav.menu' => 'Menu', 'editor.take_photo' => 'Take photo', 'editor.cam_flash_on' => 'Flash on', 'editor.cam_flash_off' => 'Flash off', 'editor.cam_no_flash' => 'This browser cannot control the flash here.', 'editor.cam_use_native' => 'Use the phone\'s camera app (choose flash there)', 'editor.cam_failed' => 'Could not start the camera.', 'editor.row_text_ph' => 'Row text', 'editor.debit_ph' => 'Debit', 'editor.credit_ph' => 'Credit',
     'editor.dup_continue' => 'Continue anyway', 'editor.dup_cancel' => 'Cancel and remove the receipt', 'editor.dup_removed' => 'The receipt was removed.',
+    'assistant.open' => 'Ask AI', 'assistant.title' => 'AI assistant', 'assistant.new' => 'New conversation', 'assistant.close' => 'Close',
+    'assistant.placeholder' => 'Ask about your books…', 'assistant.send' => 'Send', 'assistant.thinking' => 'Thinking and looking things up…',
+    'assistant.hello' => 'Hi! I can answer questions about {company}: balances, vouchers, reports and VAT. I can also explain bookkeeping rules and create draft vouchers that you review and post yourself.',
+    'assistant.foot' => 'AI can be wrong. It only sees the open company and never posts anything.', 'assistant.no_answer' => 'I could not produce an answer. Try asking in another way.',
+    'assistant.draft_created' => 'Draft created', 'assistant.open_draft' => 'Open and review', 'assistant.error' => 'Something went wrong',
+    'assistant.s1' => 'How is this year going compared with last year?', 'assistant.s2' => 'What is the balance on the business account (1930)?', 'assistant.s3' => 'How much VAT do we owe for last quarter?', 'assistant.s4' => 'How do I book an expense paid with a private card?',
+    'ai.limit_reached' => 'Your AI budget for this month is used up. It resets next month (ask the administrator to raise it).',
+    'audit.action.ai_chat' => 'AI assistant', 'audit.action.ai_draft' => 'Draft from the AI assistant',
 ];
 return $t;

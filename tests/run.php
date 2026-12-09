@@ -62,6 +62,16 @@ function assert_throws(string $messageKey, callable $fn): void
     throw new AssertionFailed("expected ValidationException $messageKey");
 }
 
+function assert_throws_any(callable $fn): void
+{
+    try {
+        $fn();
+    } catch (\Throwable $e) {
+        return;
+    }
+    throw new AssertionFailed('expected an exception');
+}
+
 $tests = [];
 function test(string $name, callable $fn): void
 {

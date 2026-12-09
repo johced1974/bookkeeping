@@ -32,6 +32,8 @@ return [
     // AI receipt reading (Claude). Leave the key empty to turn the feature off.
     'anthropic_api_key' => '',
     'ai_model' => 'claude-opus-5-5',
+    // Monthly AI budget (USD) per client, shared by all its companies. 0 = no limit.
+    'ai_monthly_limit_usd' => 25,
     // Let anyone who signs in create their own client + companies (false: only clients you create in /admin)
     'allow_self_signup' => false,
     'super_admin_emails' => [],

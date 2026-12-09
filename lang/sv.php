@@ -311,5 +311,13 @@ $t += [
     'editor.dup_file' => 'Det här underlaget finns redan på en annan verifikation:', 'editor.dup_amount' => 'Möjlig dubblett: nästan samma belopp och datum som',
     'nav.menu' => 'Meny', 'editor.take_photo' => 'Ta foto', 'editor.cam_flash_on' => 'Blixt på', 'editor.cam_flash_off' => 'Blixt av', 'editor.cam_no_flash' => 'Webbläsaren kan inte styra blixten här.', 'editor.cam_use_native' => 'Använd telefonens kamera (välj blixt där)', 'editor.cam_failed' => 'Kameran kunde inte startas.', 'editor.row_text_ph' => 'Radtext', 'editor.debit_ph' => 'Debet', 'editor.credit_ph' => 'Kredit',
     'editor.dup_continue' => 'Fortsätt ändå', 'editor.dup_cancel' => 'Avbryt och ta bort underlaget', 'editor.dup_removed' => 'Underlaget togs bort.',
+    'assistant.open' => 'Fråga AI', 'assistant.title' => 'AI-assistent', 'assistant.new' => 'Ny konversation', 'assistant.close' => 'Stäng',
+    'assistant.placeholder' => 'Ställ en fråga om bokföringen…', 'assistant.send' => 'Skicka', 'assistant.thinking' => 'Tänker och slår upp…',
+    'assistant.hello' => 'Hej! Jag kan svara på frågor om {company}: saldon, verifikationer, rapporter och moms. Jag kan också förklara bokföringsregler och skapa utkast till verifikationer som du själv granskar och bokför.',
+    'assistant.foot' => 'AI kan ha fel. Den ser bara det öppna företaget och bokför aldrig själv.', 'assistant.no_answer' => 'Jag fick inget svar fram. Försök formulera frågan på ett annat sätt.',
+    'assistant.draft_created' => 'Utkast skapat', 'assistant.open_draft' => 'Öppna och granska', 'assistant.error' => 'Något gick fel',
+    'assistant.s1' => 'Hur går det i år jämfört med förra året?', 'assistant.s2' => 'Vad är saldot på företagskontot (1930)?', 'assistant.s3' => 'Hur mycket moms ska vi betala för förra kvartalet?', 'assistant.s4' => 'Hur bokför jag ett utlägg med privat kort?',
+    'ai.limit_reached' => 'Månadens AI-budget för er är slut. Den återställs nästa månad (kontakta administratören för att höja den).',
+    'audit.action.ai_chat' => 'AI-assistent', 'audit.action.ai_draft' => 'Utkast från AI-assistenten',
 ];
 return $t;
