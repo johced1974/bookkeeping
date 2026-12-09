@@ -121,7 +121,7 @@ $t = [
     'report.trial_balance' => 'Saldobalans', 'report.trial_balance_desc' => 'Ingående balans, periodens rörelser och utgående balans per konto.',
     'report.ledger' => 'Huvudbok', 'report.ledger_desc' => 'Alla transaktioner per konto med löpande saldo.',
     'report.journal' => 'Grundbok', 'report.journal_desc' => 'Verifikationer i registreringsordning.',
-    'report.unbooked_prior' => 'Ej överfört resultat tidigare år', 'report.unbooked_prior_note' => 'Ingående balanser summerar inte till noll ({diff}). Det brukar vara ett tidigare års resultat som inte bokats mot eget kapital. Det visas som en egen rad under eget kapital, och en bokslutsverifikation rättar det.', 'report.raw_signs' => 'Fortnox-tecken', 'report.raw_signs_hint' => 'Visar saldon som i bokföringen: debet plus, kredit minus (som Fortnox balansrapport).',
+    'report.unbooked_prior' => 'Ej överfört resultat tidigare år', 'report.unbooked_prior_note' => 'Ingående balanser summerar inte till noll ({diff}). Det brukar vara ett tidigare års resultat som inte bokats mot eget kapital. Det visas som en egen rad under eget kapital, och en bokslutsverifikation rättar det.',
     'report.compare' => 'Jämför med',
     'report.income' => 'Resultaträkning', 'report.income_desc' => 'Intäkter och kostnader för perioden.',
     'report.balance' => 'Balansräkning', 'report.balance_desc' => 'Tillgångar, eget kapital och skulder per datum.',
