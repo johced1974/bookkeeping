@@ -94,5 +94,6 @@ $r->post('/admin/tenants/{id}/enter', [Admin::class, 'enterTenant']);
 $r->post('/admin/users/{id}/toggle-admin', [Admin::class, 'toggleAdmin']);
 $r->post('/admin/users/{id}/toggle-active', [Admin::class, 'toggleActive']);
 $r->post('/admin/migrate', [Admin::class, 'migrate']);
+$r->get('/install', [Admin::class, 'install']);
 
 return $r;

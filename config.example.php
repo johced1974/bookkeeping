@@ -25,6 +25,9 @@ return [
         'cookie_secret' => '',        // long random string: php -r "echo bin2hex(random_bytes(32));"
     ],
 
+    // One-time setup: open {app_url}/install?key=<setup_key> to create the tables. Remove afterwards.
+    'setup_key' => '',
+
     // These e-mails become super admins on login. The very first user is always super admin.
     'super_admin_emails' => [],
 

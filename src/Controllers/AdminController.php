@@ -109,6 +109,19 @@ final class AdminController extends Controller
         return $this->redirect('admin');
     }
 
+    /** First-time setup without login: /install?key=<setup_key from config.php>. Creates bookkeeping_* tables. */
+    public function install(Request $r): Response
+    {
+        $key = (string) \App\Core\App::config('setup_key', '');
+        if (strlen($key) < 16 || !hash_equals($key, (string) $r->input('key', ''))) {
+            throw new \App\Core\HttpException(404);
+        }
+        $applied = Migrator::migrate();
+        return new Response('<!DOCTYPE html><meta charset="utf-8"><body style="font-family:system-ui;padding:40px">'
+            . '<h1>Cass Bookkeeping</h1><p>' . ($applied ? 'Applied: ' . e(implode(', ', $applied)) : 'Database is up to date.') . '</p>'
+            . '<p><a href="' . e(url('login')) . '">Sign in →</a></p><p style="color:#888">Remove setup_key from config.php when done.</p>');
+    }
+
     public function migrate(Request $r): Response
     {
         Auth::requireSuperAdmin();
