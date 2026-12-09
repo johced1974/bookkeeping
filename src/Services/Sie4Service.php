@@ -128,7 +128,7 @@ final class Sie4Service
     public static function parse(string $raw): array
     {
         $text = self::decode($raw);
-        $res = ['orgnr' => null, 'name' => null, 'years' => [], 'accounts' => [], 'ib' => [], 'vouchers' => []];
+        $res = ['orgnr' => null, 'name' => null, 'program' => null, 'years' => [], 'accounts' => [], 'ib' => [], 'ub' => [], 'vouchers' => []];
         $cur = null;
         foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
             $line = trim($line);
@@ -149,6 +149,12 @@ final class Sie4Service
             $tag = strtoupper($t[0] ?? '');
             switch ($tag) {
                 case '#ORGNR': $res['orgnr'] = $t[1] ?? null; break;
+                case '#PROGRAM': $res['program'] = trim(($t[1] ?? '') . ' ' . ($t[2] ?? '')); break;
+                case '#UB':
+                    if ((int) ($t[1] ?? -1) === 0) {
+                        $res['ub'][(int) $t[2]] = self::amount($t[3] ?? '0');
+                    }
+                    break;
                 case '#FNAMN': $res['name'] = $t[1] ?? null; break;
                 case '#RAR': $res['years'][(int) $t[1]] = [self::date($t[2] ?? ''), self::date($t[3] ?? '')]; break;
                 case '#KONTO': $res['accounts'][(int) $t[1]] = $t[2] ?? ''; break;
@@ -190,34 +196,164 @@ final class Sie4Service
     }
 
     /**
-     * Import a SIE4 file's current year (RAR 0) into the tenant: creates the year if missing,
-     * missing accounts, opening balances and posted vouchers. Refuses if the year already has vouchers.
+     * Read a SIE4 file and work out exactly what an import would do, without writing anything.
+     * Returns a summary, warnings (import still possible) and errors (import blocked), plus the
+     * prepared vouchers that import() books.
      */
-    public static function import(int $tenantId, string $raw): array
+    public static function analyze(int $tenantId, string $raw): array
     {
         $sie = self::parse($raw);
         if (!isset($sie['years'][0])) {
             throw new ValidationException('error.sie_invalid', ['detail' => '#RAR 0 missing']);
         }
         [$start, $end] = $sie['years'][0];
-        return Db::transaction(function () use ($tenantId, $sie, $start, $end) {
-            $year = FiscalYearService::forDate($tenantId, $start);
-            if ($year && ($year['start_date'] !== $start || $year['end_date'] !== $end)) {
-                throw new ValidationException('error.sie_year_mismatch');
+        $warnings = $errors = [];
+        $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        $norm = fn ($o) => preg_replace('/\D/', '', (string) $o);
+        if ($sie['orgnr'] && ($tenant['org_nr'] ?? '') !== '' && $norm($sie['orgnr']) !== $norm($tenant['org_nr'])) {
+            $warnings[] = ['sie.w_orgnr', ['file' => $sie['orgnr'], 'company' => $tenant['org_nr']]];
+        }
+
+        $year = FiscalYearService::forDate($tenantId, $start) ?: FiscalYearService::forDate($tenantId, $end);
+        if ($year && ($year['start_date'] !== $start || $year['end_date'] !== $end)) {
+            $errors[] = ['error.sie_year_mismatch', []];
+        } elseif ($year) {
+            if (($year['status'] ?? '') === 'closed') {
+                $errors[] = ['sie.e_year_closed', []];
+            } elseif (!empty($year['locked_through']) && $year['locked_through'] >= $start) {
+                $errors[] = ['sie.e_year_locked', ['date' => $year['locked_through']]];
             }
+            if (Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND fiscal_year_id = ?', [$tenantId, $year['id']])) {
+                $errors[] = ['error.sie_year_not_empty', []];
+            }
+        }
+
+        $existing = array_flip(array_map('intval', array_column(Db::all('SELECT number FROM bookkeeping_accounts WHERE tenant_id = ?', [$tenantId]), 'number')));
+        $fileAccounts = array_filter($sie['accounts'], fn ($n) => $n >= 1000 && $n <= 9999, ARRAY_FILTER_USE_KEY);
+        $newAccounts = array_diff_key($fileAccounts, $existing);
+
+        $ib = array_filter($sie['ib'], fn ($v, $k) => $v !== 0 && $k < 3000, ARRAY_FILTER_USE_BOTH);
+        if (array_sum($ib) !== 0) {
+            $warnings[] = ['sie.w_ib_unbalanced', ['diff' => Money::format(array_sum($ib))]];
+        }
+
+        $plan = $skipped = $bySeries = $seen = [];
+        $droppedRows = 0;
+        $debitTotal = 0;
+        $movements = [];
+        foreach ($sie['vouchers'] as $v) {
+            $series = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9]/', '', $v['series']) ?: 'A', 0, 5));
+            $label = $series . ($v['number'] ?? '?');
+            $rows = array_values(array_filter($v['rows'], fn ($r) => $r['amount'] !== 0));
+            $droppedRows += count($v['rows']) - count($rows);
+            if (!$rows) {
+                $skipped[] = ['label' => $label, 'date' => $v['date'], 'description' => $v['description']];
+                continue;
+            }
+            $sum = array_sum(array_column($rows, 'amount'));
+            if (count($rows) < 2 || $sum !== 0) {
+                $errors[] = ['sie.e_unbalanced', ['ver' => $label, 'diff' => Money::format($sum)]];
+            }
+            if ($v['date'] < $start || $v['date'] > $end) {
+                $errors[] = ['sie.e_date_outside', ['ver' => $label, 'date' => $v['date']]];
+            }
+            foreach ($rows as $r) {
+                if ($r['account'] < 1000 || $r['account'] > 9999) {
+                    $errors[] = ['sie.e_bad_account', ['ver' => $label, 'account' => $r['account']]];
+                }
+                $movements[$r['account']] = ($movements[$r['account']] ?? 0) + $r['amount'];
+                if ($r['amount'] > 0) {
+                    $debitTotal += $r['amount'];
+                }
+            }
+            if ($v['number'] !== null && isset($seen[$label])) {
+                $errors[] = ['sie.e_duplicate_number', ['ver' => $label]];
+            }
+            $seen[$label] = true;
+            $b = &$bySeries[$series];
+            $b['count'] = ($b['count'] ?? 0) + 1;
+            if ($v['number'] !== null) {
+                $b['first'] = min($b['first'] ?? PHP_INT_MAX, $v['number']);
+                $b['last'] = max($b['last'] ?? 0, $v['number']);
+            }
+            unset($b);
+            $plan[] = ['series' => $series, 'number' => $v['number'], 'date' => $v['date'], 'description' => $v['description'], 'rows' => $rows];
+        }
+        ksort($bySeries);
+        if ($skipped) {
+            $warnings[] = ['sie.w_skipped_zero', ['count' => count($skipped), 'list' => implode(', ', array_column($skipped, 'label'))]];
+        }
+        if ($droppedRows) {
+            $warnings[] = ['sie.w_zero_rows', ['count' => $droppedRows]];
+        }
+
+        // Check our own closing balances against the file's #UB lines.
+        $ubMismatch = [];
+        foreach ($sie['ub'] as $acc => $ub) {
+            if ($acc >= 3000) {
+                continue;
+            }
+            $calc = ($sie['ib'][$acc] ?? 0) + ($movements[$acc] ?? 0);
+            if ($calc !== $ub) {
+                $ubMismatch[] = $acc;
+            }
+        }
+        if ($ubMismatch) {
+            $warnings[] = ['sie.w_ub_mismatch', ['list' => implode(', ', array_slice($ubMismatch, 0, 10))]];
+        }
+        $result = 0;
+        foreach ($movements as $acc => $m) {
+            if ($acc >= 3000) {
+                $result -= $m;
+            }
+        }
+        if (!$plan && !$ib) {
+            $errors[] = ['sie.e_nothing', []];
+        }
+
+        return [
+            'company' => ['name' => $sie['name'], 'orgnr' => $sie['orgnr'], 'program' => $sie['program']],
+            'year' => ['start' => $start, 'end' => $end, 'exists' => (bool) $year],
+            'accounts' => ['in_file' => count($fileAccounts), 'new' => count($newAccounts)],
+            'ib' => ['count' => count($ib), 'assets' => array_sum(array_filter($ib, fn ($v, $k) => $k < 2000, ARRAY_FILTER_USE_BOTH))],
+            'vouchers' => ['in_file' => count($sie['vouchers']), 'import' => count($plan), 'skipped' => $skipped, 'by_series' => $bySeries, 'debit_total' => $debitTotal],
+            'ub' => ['checked' => count(array_filter(array_keys($sie['ub']), fn ($a) => $a < 3000)), 'mismatch' => $ubMismatch],
+            'result' => $result,
+            'warnings' => $warnings,
+            'errors' => $errors,
+            '_sie' => $sie,
+            '_plan' => $plan,
+            '_ib' => $ib,
+        ];
+    }
+
+    /**
+     * Import a SIE4 file's current year (RAR 0) into the tenant: creates the year if missing,
+     * missing accounts, opening balances and posted vouchers. Vouchers whose rows are all zero
+     * are skipped and zero rows dropped (Fortnox writes both). Refuses if analyze() found errors.
+     */
+    public static function import(int $tenantId, string $raw): array
+    {
+        $a = self::analyze($tenantId, $raw);
+        if ($a['errors']) {
+            [$key, $params] = $a['errors'][0];
+            throw new ValidationException($key, $params);
+        }
+        $sie = $a['_sie'];
+        $ib = $a['_ib'];
+        $start = $a['year']['start'];
+        $end = $a['year']['end'];
+        return Db::transaction(function () use ($tenantId, $sie, $ib, $a, $start, $end) {
+            $year = FiscalYearService::forDate($tenantId, $start);
             if (!$year) {
                 $yid = FiscalYearService::create($tenantId, $start, $end);
                 $year = FiscalYearService::find($tenantId, $yid);
-            }
-            if (Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND fiscal_year_id = ?', [$tenantId, $year['id']])) {
-                throw new ValidationException('error.sie_year_not_empty');
             }
             foreach ($sie['accounts'] as $num => $name) {
                 if ($num >= 1000 && $num <= 9999) {
                     AccountService::ensure($tenantId, $num, $name);
                 }
             }
-            $ib = array_filter($sie['ib'], fn ($v, $k) => $v !== 0 && $k < 3000, ARRAY_FILTER_USE_BOTH);
             if ($ib) {
                 foreach (array_keys($ib) as $acc) {
                     AccountService::ensure($tenantId, $acc, $sie['accounts'][$acc] ?? (string) $acc);
@@ -228,8 +364,8 @@ final class Sie4Service
                 }
             }
             $count = 0;
-            foreach ($sie['vouchers'] as $v) {
-                $series = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9]/', '', $v['series']) ?: 'A', 0, 5));
+            foreach ($a['_plan'] as $v) {
+                $series = $v['series'];
                 Db::run('INSERT IGNORE INTO bookkeeping_voucher_series (tenant_id, code, name) VALUES (?,?,?)', [$tenantId, $series, "Serie $series"]);
                 $rows = [];
                 foreach ($v['rows'] as $r) {
@@ -249,7 +385,7 @@ final class Sie4Service
                 ], 'sie_import', $v['number']);
                 $count++;
             }
-            $summary = ['year' => "$start – $end", 'accounts' => count($sie['accounts']), 'opening_balances' => count($ib), 'vouchers' => $count];
+            $summary = ['year' => "$start – $end", 'accounts' => count($sie['accounts']), 'opening_balances' => count($ib), 'vouchers' => $count, 'skipped' => count($a['vouchers']['skipped'])];
             Audit::log($tenantId, 'sie', (int) $year['id'], 'imported', null, $summary);
             return $summary;
         });

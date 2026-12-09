@@ -178,6 +178,34 @@ test('SIE4 export and import round-trip', function () {
     assert_throws('error.sie_year_not_empty', fn () => Sie4Service::import($t2, $sie));
 });
 
+test('SIE4 import tolerates Fortnox quirks and previews first', function () {
+    $t = make_company(2025);
+    $sie = implode("\r\n", [
+        '#FLAGGA 0', '#FORMAT PC8', '#SIETYP 4', '#PROGRAM "Fortnox" 3.62.17', '#FNAMN "Fortnox Test AB"', '#ORGNR 556677-8899',
+        '#RAR 0 20250101 20251231', '#KONTO 1930 "Bank"', '#KONTO 2081 "Aktiekapital"', '#KONTO 3011 "Försäljning"', '#KONTO 2611 "Moms"', '#KONTO 1510 "Kundfordringar"',
+        '#IB 0 1930 25000.00', '#IB 0 2081 -25000.00',
+        '#VER A 1 20250110 "Försäljning" 20250110', '{', '#TRANS 1930 {} 1250 "" "" 0', '#TRANS 3011 {} -1000 "" "" 0', '#TRANS 2611 {} -250 "" "" 0', '#TRANS 1510 {} 0 "" "" 0', '}',
+        '#VER B 79 20250524 "Kundfaktura 0 kr" 20250524', '{', '#TRANS 3011 {} 0 "" "" 0', '#TRANS 1510 {} 0 "" "" 0', '}',
+        '#VER A 2 20250303 "Rättad" 20250605', '{', '#TRANS 1930 {} -100 "" "" 0', '#RTRANS 3011 {} 100 "" "" 0 "Sign"', '#TRANS 3011 {} 100 "" "" 0', '#BTRANS 2611 {} 100 "" "" 0 "Sign"', '}',
+        '#UB 0 1930 26150.00', '#UB 0 2081 -25000.00',
+    ]) . "\r\n";
+    $a = Sie4Service::analyze($t, $sie);
+    assert_eq([], $a['errors']);
+    assert_eq(2, $a['vouchers']['import']);
+    assert_eq('B79', $a['vouchers']['skipped'][0]['label']);
+    assert_eq([], $a['ub']['mismatch']);
+    assert_eq(90000, $a['result']);
+    assert_eq(0, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$t]), 'analyze writes nothing');
+    $sum = Sie4Service::import($t, $sie);
+    assert_eq(2, $sum['vouchers']);
+    assert_eq(1, $sum['skipped']);
+    $bad = str_replace('#TRANS 2611 {} -250', '#TRANS 2611 {} -200', $sie);
+    $t2 = TenantService::create(['name' => 'Annan AB', 'org_nr' => '556677-8899'], Auth::id(), 2025);
+    $b = Sie4Service::analyze($t2, $bad);
+    assert_eq('sie.e_unbalanced', $b['errors'][0][0]);
+    assert_throws('sie.e_unbalanced', fn () => Sie4Service::import($t2, $bad));
+});
+
 test('tenant isolation: vouchers of another tenant are invisible', function () {
     $t1 = make_company();
     $t2 = TenantService::create(['name' => 'Annat AB', 'org_nr' => '556677-8899'], Auth::id(), 2026);

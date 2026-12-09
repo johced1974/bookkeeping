@@ -728,3 +728,9 @@
     t.before(w); w.appendChild(t);
   });
 })();
+
+// Forms that start long work: disable the button so it is only sent once.
+document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('submit', () => {
+  const b = f.querySelector('button'); if (!b) return;
+  setTimeout(() => { b.disabled = true; b.classList.add('busy'); b.insertAdjacentHTML('afterbegin', '<span class="spinner"></span> '); }, 0);
+}));

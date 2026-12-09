@@ -82,7 +82,9 @@ $r->get('/reports/balance', [Rep::class, 'balance']);
 
 $r->get('/sie', [Sie::class, 'index']);
 $r->get('/sie/export', [Sie::class, 'export']);
+$r->post('/sie/preview', [Sie::class, 'preview']);
 $r->post('/sie/import', [Sie::class, 'import']);
+$r->post('/sie/cancel', [Sie::class, 'cancel']);
 
 $r->get('/company/api', [Api::class, 'keys']);
 $r->post('/company/api', [Api::class, 'createKey']);
