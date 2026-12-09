@@ -108,6 +108,7 @@ $t = [
     'report.trial_balance' => 'Trial balance', 'report.trial_balance_desc' => 'Opening balance, period movements and closing balance per account.',
     'report.ledger' => 'General ledger', 'report.ledger_desc' => 'All transactions per account with running balance.',
     'report.journal' => 'Journal', 'report.journal_desc' => 'Vouchers in registration order.',
+    'report.unbooked_prior' => 'Unbooked result from earlier years', 'report.unbooked_prior_note' => 'The opening balances do not add up to zero ({diff}). This is usually an earlier year\'s result that was never booked to equity. It is shown as its own line under equity, and a closing entry corrects it.', 'report.raw_signs' => 'Fortnox signs', 'report.raw_signs_hint' => 'Shows balances as booked: debit plus, credit minus (like the Fortnox balance report).',
     'report.compare' => 'Compare with',
     'report.income' => 'Income statement', 'report.income_desc' => 'Revenue and expenses for the period.',
     'report.balance' => 'Balance sheet', 'report.balance_desc' => 'Assets, equity and liabilities at a date.',

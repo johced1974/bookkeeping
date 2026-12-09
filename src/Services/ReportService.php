@@ -192,6 +192,7 @@ final class ReportService
             'groups' => $out,
             'result' => array_map(fn ($rep) => $rep['result'], $reports),
             'totals' => isset($reports[0]['totals']) ? array_map(fn ($rep) => $rep['totals'], $reports) : null,
+            'gap' => array_map(fn ($rep) => $rep['gap'] ?? 0, $reports),
         ];
     }
 
@@ -224,6 +225,19 @@ final class ReportService
             $groups[] = $g + ['lines' => $lines, 'sum' => $sum];
             $totals[$g['side']] += $sum;
         }
-        return ['groups' => $groups, 'totals' => $totals, 'result' => $result];
+        // Opening balances that do not add up to zero (e.g. an earlier year's result never booked
+        // to equity in the old system) are shown as their own equity line, like Fortnox does.
+        $gap = $totals['assets'] - $totals['liabilities'];
+        if ($gap !== 0) {
+            foreach ($groups as &$g) {
+                if ($g['key'] === 'equity') {
+                    $g['lines'][] = ['number' => null, 'name' => t('report.unbooked_prior'), 'amount' => $gap];
+                    $g['sum'] += $gap;
+                }
+            }
+            unset($g);
+            $totals['liabilities'] += $gap;
+        }
+        return ['groups' => $groups, 'totals' => $totals, 'result' => $result, 'gap' => $gap];
     }
 }
