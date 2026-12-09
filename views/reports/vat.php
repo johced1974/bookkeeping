@@ -6,6 +6,7 @@ $box = function (string $n) use ($b) { return $b[$n] ?? 0; };
 ?>
 <div class="page-head">
   <div><h1><?= e(t('vat.title')) ?></h1><p class="muted"><?= e(t('vat.sub', ['period' => t('vat.period_' . $tenant['vat_period'])])) ?></p></div>
+  <button type="button" class="btn btn-ghost no-print" onclick="window.print()">🖨 <?= e(t('common.print')) ?></button>
 </div>
 <?php require __DIR__ . '/_header.php'; ?>
 <div class="toolbar no-print period-tabs">
