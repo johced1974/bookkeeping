@@ -1,7 +1,7 @@
 # Cass Bookkeeping
 
 Multi-tenant Swedish bookkeeping (bokföring) platform, an alternative to Fortnox/Visma.
-Plain PHP 8.1+ and MySQL/MariaDB, no build step, so it runs on ordinary shared hosting (one.com) at `https://www.cass.se/bookkeeping`.
+Plain PHP 8.2+ and MySQL/MariaDB, no build step, so it runs on ordinary shared hosting (one.com) at `https://www.cass.se/bookkeeping`.
 
 ## Phase 1 features
 
@@ -53,7 +53,7 @@ php tests/run.php                  # uses database bookkeeping_test (see tests/r
 2. Run `bin/build.sh` and upload `dist/bookkeeping.zip`; unzip so the files are in `<webroot>/bookkeeping/`.
 3. Copy `config.example.php` to `config.php` on the server and fill in database and Auth0 settings. Put your e-mail in `super_admin_emails`.
 4. Run the migrations: either `php bin/migrate.php` over SSH, or sign in as super admin and click **Update database** on `/admin`.
-5. Make sure PHP 8.1 or newer is selected for the site.
+5. Make sure PHP 8.2 or newer is selected for the site.
 
 `.htaccess` routes everything through `index.php` and blocks direct access to `src/`, `config.php`, `storage/` etc.
 

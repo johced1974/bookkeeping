@@ -17,10 +17,12 @@ $state = [
         'credit' => (int) $r['credit_ore'] ? Money::format((int) $r['credit_ore']) : '',
     ], $v['rows']) : [],
     'readonly' => (bool) $readonly,
+    'ai' => App\Services\ReceiptAiService::enabled(),
+    'vat_registered' => (bool) App\Core\Tenant::current()['vat_registered'],
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
-foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel'] as $k) {
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
 ?>
@@ -108,8 +110,10 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <div class="dz-ico">⬆</div>
           <div><?= e(t('vouchers.drop_here')) ?></div>
           <small class="muted">PDF, JPG, PNG · max 20 MB</small>
+          <?php if (App\Services\ReceiptAiService::enabled() && !$readonly): ?><small class="ai-hint">✨ <?= e(t('editor.ai_hint')) ?></small><?php endif; ?>
         </div>
         <ul class="att-list" data-attachments></ul>
+        <div class="ai-note" data-ai-note hidden></div>
       </section>
       <?php if ($history): ?>
       <section class="card">
@@ -137,6 +141,7 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <?php foreach (App\Services\AccountService::VAT_BOXES as $b): ?><option value="<?= $b ?>"><?= $b ?> – <?= e(mb_strimwidth(t('vat.box_' . $b), 0, 60, '…')) ?></option><?php endforeach; ?>
         </select></label>
     </div>
+    <label class="field"><span><?= e(t('accounts.vat_rate')) ?></span><select name="vat_rate"><option value=""><?= e(t('accounts.vat_rate_none')) ?></option><?php foreach (App\Services\AccountService::VAT_RATES as $vr): ?><option value="<?= $vr ?>"><?= $vr ?> %</option><?php endforeach; ?></select></label>
     <label class="field"><span><?= e(t('editor.account_name')) ?></span><input name="name" required maxlength="191" autocomplete="off"></label>
     <div class="editor-errors" data-account-error></div>
     <div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close><?= e(t('editor.cancel')) ?></button><button class="btn btn-primary" value="create"><?= e(t('editor.create')) ?></button></div>

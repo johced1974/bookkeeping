@@ -45,7 +45,7 @@ final class VoucherController extends Controller
     private function editor(?array $v, string $date): Response
     {
         $tid = Tenant::id();
-        $accounts = array_map(fn ($a) => ['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box']], AccountService::all($tid, true));
+        $accounts = array_map(fn ($a) => ['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box'], 'r' => $a['vat_rate'] !== null ? (int) $a['vat_rate'] : null], AccountService::all($tid, true));
         $series = Db::all('SELECT code, name FROM bookkeeping_voucher_series WHERE tenant_id = ? ORDER BY code', [$tid]);
         $locked = false;
         $year = null;
@@ -162,6 +162,14 @@ final class VoucherController extends Controller
         $aid = AttachmentService::store(Tenant::id(), $id, $f['tmp_name'], (string) $f['name']);
         $a = AttachmentService::find(Tenant::id(), $aid);
         return Response::json(['id' => $aid, 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $aid)]);
+    }
+
+    /** JSON: read an attachment with AI and return a suggested voucher (not saved; the editor fills it in). */
+    public function aiSuggest(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        return Response::json(\App\Services\ReceiptAiService::suggest(Tenant::id(), $this->intParam($r, 'id')));
     }
 
     public function attachment(Request $r): Response

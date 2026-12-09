@@ -41,9 +41,9 @@ final class AccountController extends Controller
         if (\App\Core\Db::value('SELECT 1 FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tid, $number])) {
             throw new \App\Core\ValidationException('accounts.already_exists', ['number' => $number]);
         }
-        AccountService::save($tid, ['number' => $number, 'name_sv' => $r->post['name'] ?? '', 'name_en' => '', 'vat_box' => $r->post['vat_box'] ?? '', 'is_active' => 1]);
+        AccountService::save($tid, ['number' => $number, 'name_sv' => $r->post['name'] ?? '', 'name_en' => '', 'vat_box' => $r->post['vat_box'] ?? '', 'vat_rate' => $r->post['vat_rate'] ?? '', 'is_active' => 1]);
         $a = \App\Core\Db::one('SELECT * FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tid, $number]);
-        return Response::json(['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box']]);
+        return Response::json(['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box'], 'r' => $a['vat_rate'] !== null ? (int) $a['vat_rate'] : null]);
     }
 
     public function importBas(Request $r): Response

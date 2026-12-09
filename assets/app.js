@@ -136,6 +136,7 @@
     if (a) {
       el.textContent = a.name;
       if (a.vat) { const b = document.createElement('span'); b.className = 'badge badge-blue small vat'; b.textContent = 'R' + a.vat; el.appendChild(b); }
+      if (a.r && state.vat_registered) { const b = document.createElement('span'); b.className = 'badge small vat-rate'; b.textContent = a.r + ' %'; el.appendChild(b); }
     } else if (v) {
       el.textContent = L.unknown_account;
       if (!ro && /^[1-9]\d{3}$/.test(v)) {
@@ -160,6 +161,9 @@
     const near = accounts.filter((a) => String(a.n).slice(0, 2) === number.slice(0, 2) && a.vat)
       .sort((x, y) => Math.abs(x.n - number) - Math.abs(y.n - number))[0];
     f.vat_box.value = near ? near.vat : '';
+    const nearR = accounts.filter((a) => String(a.n).slice(0, 2) === number.slice(0, 2) && a.r)
+      .sort((x, y) => Math.abs(x.n - number) - Math.abs(y.n - number))[0];
+    f.vat_rate.value = nearR ? nearR.r : '';
     dlg.showModal();
     setTimeout(() => f.name.focus(), 30);
   }
@@ -167,7 +171,7 @@
     e.preventDefault();
     const f = e.target, dlg = f.closest('dialog'), errBox = dlg.querySelector('[data-account-error]');
     try {
-      const a = await api('/api/accounts', { number: f.number.value.trim(), name: f.name.value.trim(), vat_box: f.vat_box.value });
+      const a = await api('/api/accounts', { number: f.number.value.trim(), name: f.name.value.trim(), vat_box: f.vat_box.value, vat_rate: f.vat_rate.value });
       accounts.push(a); accounts.sort((x, y) => x.n - y.n);
       accMap.set(String(a.n), a);
       tbody.querySelectorAll('tr.row').forEach(showName);
@@ -334,6 +338,76 @@
     ensureTrailingRow(); totals(); changed();
   }
 
+  // ---------- Automatic VAT rows ----------
+  // A row on an account with a VAT rate gets a linked VAT row (2611/2621/2631 for sales, 2641 for purchases).
+  // The linked row follows the net amount until the user edits it by hand.
+  let rowSeq = 0;
+  const rowId = (tr) => tr.dataset.rid || (tr.dataset.rid = 'r' + (++rowSeq));
+  const vatAccount = (n, rate) => (n >= 3000 && n < 4000 ? ({ 25: 2611, 12: 2621, 6: 2631 }[rate] || 2611) : 2641);
+  function rowVat(tr) {
+    if (!state.vat_registered || ro) return null;
+    const a = accMap.get($('[data-k=account]', tr).value.trim());
+    return a && a.r ? { n: a.n, r: a.r } : null;
+  }
+  const linkedRow = (tr) => $$('tr.row', tbody).find((x) => x.dataset.vatFor === rowId(tr));
+  function syncVat(tr) {
+    const v = rowVat(tr);
+    let link = linkedRow(tr);
+    const d = $('[data-k=debit]', tr).value.trim(), c = $('[data-k=credit]', tr).value.trim();
+    const net = Money.parse(d || c);
+    if (!v || !net || isNaN(net)) {
+      if (link && link.dataset.manual !== '1') link.remove();
+      return;
+    }
+    if (!link) {
+      // Adopt an existing VAT row right below (e.g. loaded or filled in by AI) instead of adding a second one.
+      const next = tr.nextElementSibling;
+      if (next && !next.dataset.vatFor && $('[data-k=account]', next).value.trim() === String(vatAccount(v.n, v.r))) { link = next; link.dataset.vatFor = rowId(tr); link.classList.add('vat-row'); }
+    }
+    if (link && link.dataset.manual === '1') return;
+    const vat = Math.round(net * v.r / 100);
+    if (!link) {
+      link = document.createElement('tr');
+      link.className = 'row vat-row'; link.innerHTML = rowHtml();
+      link.dataset.vatFor = rowId(tr);
+      tr.after(link);
+    }
+    $('[data-k=account]', link).value = String(vatAccount(v.n, v.r));
+    $('[data-k=description]', link).value = L.vat_row + ' ' + v.r + ' %';
+    $('[data-k=debit]', link).value = d ? Money.format(vat) : '';
+    $('[data-k=credit]', link).value = c ? Money.format(vat) : '';
+    showName(link);
+  }
+  // Account chosen on a row without amount while the voucher is unbalanced: split the difference into net + VAT.
+  function splitGross(tr) {
+    const v = rowVat(tr);
+    if (!v) return;
+    const dIn = $('[data-k=debit]', tr), cIn = $('[data-k=credit]', tr);
+    if (dIn.value.trim() || cIn.value.trim()) return;
+    const others = $$('tr.row', tbody).filter((x) => x !== tr);
+    let d = 0, c = 0;
+    others.forEach((x) => { d += Money.parse($('[data-k=debit]', x).value) || 0; c += Money.parse($('[data-k=credit]', x).value) || 0; });
+    const diff = d - c;
+    if (!diff) return;
+    const gross = Math.abs(diff);
+    const net = Math.round(gross * 100 / (100 + v.r));
+    (diff > 0 ? cIn : dIn).value = Money.format(net);
+    syncVat(tr);
+    const link = linkedRow(tr);
+    if (link) $(diff > 0 ? '[data-k=credit]' : '[data-k=debit]', link).value = Money.format(gross - net); // exact remainder, no öre rounding gap
+    ensureTrailingRow(); totals(); changed();
+  }
+  tbody.addEventListener('change', (e) => {
+    const i = e.target, tr = i.closest('tr.row');
+    if (!tr || ro) return;
+    if (tr.dataset.vatFor) { if (i.dataset.k !== 'description') tr.dataset.manual = '1'; return; }
+    if (i.dataset.k === 'account') {
+      if ($('[data-k=debit]', tr).value.trim() || $('[data-k=credit]', tr).value.trim()) syncVat(tr); else splitGross(tr);
+    }
+    if (i.dataset.k === 'debit' || i.dataset.k === 'credit') syncVat(tr);
+    ensureTrailingRow(); totals(); changed();
+  });
+
   // Events
   tbody.addEventListener('input', (e) => {
     const i = e.target, tr = i.closest('tr');
@@ -439,6 +513,12 @@
       <div class="att-meta"><a target="_blank" rel="noopener"></a><small>${a.size ? (a.size / 1024).toFixed(0) + ' kB' : ''}</small></div>
       ${!ro && state.status === 'draft' && a.id ? '<button type="button" class="row-x" title="×">×</button>' : ''}`;
     if (isImg) $('img', li).src = a.url;
+    if (state.ai && !ro && a.id && a.mime !== 'image/heic') {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ai-btn'; b.textContent = '✨ ' + L.ai_read;
+      b.addEventListener('click', () => aiSuggest(a.id, true));
+      $('.att-meta', li).appendChild(b);
+    }
     const link = $('a', li); link.textContent = a.name; if (a.url) link.href = a.url;
     $('.row-x', li)?.addEventListener('click', async () => {
       if (!confirm(L.remove_attachment)) return;
@@ -465,9 +545,46 @@
         const j = await res.json();
         if (!res.ok) throw new Error(j.error || L.upload_failed);
         temp.replaceWith(attItem(j));
+        // Read the first receipt automatically when the voucher has no amounts yet.
+        if (state.ai && !rows().some((r) => r.debit || r.credit) && j.mime !== 'image/heic') aiSuggest(j.id, false);
       } catch (e) { temp.remove(); alert(L.upload_failed + ': ' + e.message); }
     }
   }
+  // ---------- AI receipt reading ----------
+  const aiNote = $('[data-ai-note]', root);
+  let aiBusy = false;
+  function showAiNote(cls, html) {
+    if (!aiNote) return;
+    aiNote.hidden = false; aiNote.className = 'ai-note ' + cls; aiNote.innerHTML = html;
+  }
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  async function aiSuggest(attId, manual) {
+    if (aiBusy || ro) return;
+    if (manual && rows().some((r) => r.debit || r.credit) && !confirm(L.ai_replace)) return;
+    aiBusy = true;
+    showAiNote('busy', '<span class="spinner"></span> ' + esc(L.ai_reading));
+    try {
+      const s = await api('/api/attachments/' + attId + '/suggest', { _csrf: BK.csrf });
+      if (s.date) $('[data-f=date]', root).value = s.date;
+      if (s.description) $('[data-f=description]', root).value = s.description;
+      if (s.rows && s.rows.length) {
+        tbody.innerHTML = '';
+        s.rows.forEach((r) => addRow(r));
+        ensureTrailingRow();
+        totals();
+      }
+      let html = '<strong>✨ ' + esc(L.ai_filled) + '</strong><div>' + esc(L.ai_check) + '</div>';
+      if (s.unknown_accounts && s.unknown_accounts.length) html += '<div class="warn">' + esc(L.ai_unknown_accounts) + ' ' + esc(s.unknown_accounts.join(', ')) + '</div>';
+      if (s.notes) html += '<div class="notes">' + esc(s.notes) + '</div>';
+      showAiNote('done', html);
+      dirty = true; save();
+    } catch (e) {
+      showAiNote('error', esc(L.ai_failed) + ' ' + esc(e.message));
+    } finally {
+      aiBusy = false;
+    }
+  }
+
   if (dz && !ro) {
     dz.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => { upload(Array.from(fileInput.files)); fileInput.value = ''; });

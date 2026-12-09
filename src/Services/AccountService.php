@@ -21,11 +21,41 @@ final class AccountService
         $n = 0;
         foreach ($rows as [$num, $sv, $en, $box]) {
             $n += Db::run(
-                'INSERT IGNORE INTO bookkeeping_accounts (tenant_id, number, name_sv, name_en, vat_box) VALUES (?,?,?,?,?)',
-                [$tenantId, $num, $sv, $en, $box]
+                'INSERT IGNORE INTO bookkeeping_accounts (tenant_id, number, name_sv, name_en, vat_box, vat_rate) VALUES (?,?,?,?,?,?)',
+                [$tenantId, $num, $sv, $en, $box, self::defaultVatRate($num, $sv)]
             )->rowCount();
         }
         return $n;
+    }
+
+    public const VAT_RATES = [25, 12, 6];
+
+    /** Cost accounts that normally carry 25 % deductible input VAT. */
+    private const COST_25 = [4000, 4010, 5010, 5060, 5070, 5090, 5170, 5220, 5250, 5400, 5410, 5420, 5460, 5480, 5500, 5611, 5613, 5619,
+        5700, 5710, 5900, 5910, 5990, 6000, 6100, 6110, 6150, 6200, 6211, 6212, 6230, 6250, 6500, 6530, 6540, 6550, 6560, 6580, 6590, 6800, 6900, 6990];
+
+    /** Default VAT rate (momskod) for a BAS account, or null for none. */
+    public static function defaultVatRate(int $number, string $nameSv): ?int
+    {
+        if ($number >= 2600 && $number < 2700) {
+            return null; // the VAT accounts themselves
+        }
+        if (preg_match('/\b(25|12|6) ?%/u', $nameSv, $m) && !preg_match('/momsfri|omvänd|EU|utanför|import/ui', $nameSv)) {
+            return (int) $m[1];
+        }
+        if (in_array($number, [3000, 3040, 3050, 3500, 3550, 3910, 3920], true)) {
+            return 25;
+        }
+        return in_array($number, self::COST_25, true) ? 25 : null;
+    }
+
+    /** Account that receives the VAT for a row: output VAT on sales (3xxx), input VAT otherwise. */
+    public static function vatAccountFor(int $number, int $rate): int
+    {
+        if ($number >= 3000 && $number < 4000) {
+            return [25 => 2611, 12 => 2621, 6 => 2631][$rate] ?? 2611;
+        }
+        return 2641;
     }
 
     public static function all(int $tenantId, bool $activeOnly = false): array
@@ -66,6 +96,7 @@ final class AccountService
             'name_sv' => mb_substr($nameSv, 0, 191),
             'name_en' => mb_substr(trim((string) ($data['name_en'] ?? '')), 0, 191),
             'vat_box' => $box === '' ? null : $box,
+            'vat_rate' => in_array((int) ($data['vat_rate'] ?? 0), self::VAT_RATES, true) ? (int) $data['vat_rate'] : null,
             'sru_code' => trim((string) ($data['sru_code'] ?? '')) ?: null,
             'is_active' => empty($data['is_active']) ? 0 : 1,
         ];

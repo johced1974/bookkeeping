@@ -258,4 +258,18 @@ $t += [
     'editor.account_name' => 'Kontonamn', 'editor.vat_box' => 'Momsruta', 'editor.vat_box_none' => '— Ingen —', 'editor.create' => 'Skapa konto', 'editor.cancel' => 'Avbryt',
     'accounts.already_exists' => 'Konto {number} finns redan.',
 ];
+$t += [
+    'editor.ai_read' => 'Läs med AI', 'editor.ai_reading' => 'AI läser underlaget…', 'editor.ai_filled' => 'AI-förslag ifyllt',
+    'editor.ai_replace' => 'Ersätta raderna med AI:s förslag?', 'editor.ai_failed' => 'AI kunde inte läsa underlaget:',
+    'editor.ai_check' => 'Kontrollera datum, konton och belopp innan du bokför.', 'editor.ai_unknown_accounts' => 'Konton som saknas i kontoplanen:',
+    'editor.ai_hint' => 'AI läser kvittot och föreslår verifikationen',
+    'ai.not_configured' => 'AI är inte aktiverat (ingen API-nyckel i config.php).', 'ai.unsupported_file' => 'Filtypen kan inte läsas av AI (använd PDF, JPG eller PNG).',
+    'ai.api_error' => 'Fel från AI-tjänsten: {error}', 'ai.timeout' => 'AI-tjänsten svarade inte i tid. Försök igen.',
+    'ai.refused' => 'AI avböjde att läsa underlaget.', 'ai.unreadable' => 'AI:s svar gick inte att tolka. Försök igen.',
+    'audit.action.ai_suggested' => 'AI-förslag från underlag',
+];
+$t += [
+    'accounts.vat_rate' => 'Momssats', 'accounts.vat_rate_none' => '— Ingen automatisk moms —',
+    'editor.vat_rate' => 'Momssats', 'editor.vat_row' => 'Moms',
+];
 return $t;

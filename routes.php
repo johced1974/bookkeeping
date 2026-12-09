@@ -66,6 +66,7 @@ $r->post('/api/vouchers', [V::class, 'apiCreate']);
 $r->post('/api/vouchers/{id}', [V::class, 'apiSave']);
 $r->post('/api/vouchers/{id}/post', [V::class, 'apiPost']);
 $r->post('/api/vouchers/{id}/attachments', [V::class, 'upload']);
+$r->post('/api/attachments/{id}/suggest', [V::class, 'aiSuggest']);
 $r->get('/attachments/{id}', [V::class, 'attachment']);
 $r->post('/api/attachments/{id}/delete', [V::class, 'deleteAttachment']);
 

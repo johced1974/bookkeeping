@@ -238,4 +238,18 @@ $t += [
     'editor.account_name' => 'Account name', 'editor.vat_box' => 'VAT box', 'editor.vat_box_none' => '— None —', 'editor.create' => 'Create account', 'editor.cancel' => 'Cancel',
     'accounts.already_exists' => 'Account {number} already exists.',
 ];
+$t += [
+    'editor.ai_read' => 'Read with AI', 'editor.ai_reading' => 'AI is reading the receipt…', 'editor.ai_filled' => 'AI suggestion filled in',
+    'editor.ai_replace' => 'Replace the rows with the AI suggestion?', 'editor.ai_failed' => 'AI could not read the receipt:',
+    'editor.ai_check' => 'Check the date, accounts and amounts before posting.', 'editor.ai_unknown_accounts' => 'Accounts missing from the chart:',
+    'editor.ai_hint' => 'AI reads the receipt and suggests the voucher',
+    'ai.not_configured' => 'AI is not enabled (no API key in config.php).', 'ai.unsupported_file' => 'This file type cannot be read by AI (use PDF, JPG or PNG).',
+    'ai.api_error' => 'Error from the AI service: {error}', 'ai.timeout' => 'The AI service did not respond in time. Try again.',
+    'ai.refused' => 'The AI declined to read this document.', 'ai.unreadable' => 'The AI response could not be read. Try again.',
+    'audit.action.ai_suggested' => 'AI suggestion from attachment',
+];
+$t += [
+    'accounts.vat_rate' => 'VAT rate', 'accounts.vat_rate_none' => '— No automatic VAT —',
+    'editor.vat_rate' => 'VAT rate', 'editor.vat_row' => 'VAT',
+];
 return $t;

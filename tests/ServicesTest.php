@@ -245,3 +245,17 @@ test('test companies: no org nr needed, can be deleted, real ones cannot', funct
     assert_eq(0, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_opening_balances WHERE tenant_id = ?', [$tc]));
     assert_true((int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$real]) >= 0);
 });
+
+test('default VAT rates per account', function () {
+    $t = make_company();
+    $r = fn (int $n) => Db::value('SELECT vat_rate FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$t, $n]);
+    assert_eq(25, (int) $r(3041));
+    assert_eq(12, (int) $r(3002));
+    assert_eq(6, (int) $r(3003));
+    assert_eq(25, (int) $r(5410));
+    assert_eq(null, $r(3044));
+    assert_eq(null, $r(2611));
+    assert_eq(null, $r(3106));
+    assert_eq(2621, App\Services\AccountService::vatAccountFor(3002, 12));
+    assert_eq(2641, App\Services\AccountService::vatAccountFor(5410, 25));
+});
