@@ -25,6 +25,7 @@ final class VoucherController extends Controller
             'sort' => in_array($r->input('sort'), ['number', 'date', 'description', 'amount'], true) ? $r->input('sort') : 'number',
             'dir' => $r->input('dir') === 'desc' ? 'desc' : 'asc',
         ];
+        $_SESSION['voucher_list'][Tenant::id()] = $filter;
         return $this->view('vouchers/index', ['year' => $year, 'vouchers' => VoucherService::list(Tenant::id(), (int) $year['id'], $filter), 'filter' => $filter]);
     }
 
@@ -74,7 +75,27 @@ final class VoucherController extends Controller
             'locked' => $locked,
             'readonly' => !Tenant::canWrite() || $locked || ($v && ($v['reverses_voucher_id'] || $v['reversed_by_voucher_id'])),
             'related' => $related,
+            'nav' => $v ? $this->neighbours($v) : null,
         ]);
+    }
+
+    /** Previous/next voucher in the list's current filter and sort order (same fiscal year). */
+    private function neighbours(array $v): array
+    {
+        $filter = $_SESSION['voucher_list'][Tenant::id()] ?? ['status' => null, 'q' => '', 'sort' => 'number', 'dir' => 'asc'];
+        $ids = array_map('intval', array_column(VoucherService::list(Tenant::id(), (int) $v['fiscal_year_id'], $filter), 'id'));
+        $pos = array_search((int) $v['id'], $ids, true);
+        if ($pos === false) {
+            // Not in the filtered list (e.g. after a search): browse the whole year in number order instead.
+            $ids = array_map('intval', array_column(VoucherService::list(Tenant::id(), (int) $v['fiscal_year_id'], ['sort' => 'number', 'dir' => 'asc']), 'id'));
+            $pos = array_search((int) $v['id'], $ids, true);
+        }
+        return [
+            'prev' => $pos !== false && $pos > 0 ? $ids[$pos - 1] : null,
+            'next' => $pos !== false && $pos < count($ids) - 1 ? $ids[$pos + 1] : null,
+            'pos' => $pos === false ? null : $pos + 1,
+            'count' => count($ids),
+        ];
     }
 
     /** JSON: create a draft on the first autosave. */

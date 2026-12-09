@@ -277,4 +277,5 @@ $t += [
     'editor.ai_thinking' => 'AI uppdaterar verifikationen…', 'editor.ai_revised' => 'AI har uppdaterat verifikationen',
     'ai.empty_instruction' => 'Skriv vad AI ska göra.', 'audit.action.ai_instructed' => 'AI-instruktion',
 ];
+$t += ['vouchers.prev' => 'Föregående', 'vouchers.next' => 'Nästa', 'vouchers.browse' => 'Bläddra bland verifikationer'];
 return $t;

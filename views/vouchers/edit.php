@@ -36,8 +36,17 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
         <?php if ($locked): ?><span class="badge badge-dark">🔒 <?= e(t('vouchers.locked')) ?></span><?php endif; ?>
       </h1>
     </div>
+    <div class="head-actions">
+    <?php if (!empty($nav) && $nav['count'] > 1): ?>
+      <nav class="v-nav" aria-label="<?= e(t('vouchers.browse')) ?>">
+        <?php if ($nav['prev']): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('vouchers/' . $nav['prev'])) ?>" data-v-nav="prev" title="<?= e(t('vouchers.prev')) ?> (←)">‹ <?= e(t('vouchers.prev')) ?></a><?php else: ?><span class="btn btn-ghost btn-sm disabled">‹ <?= e(t('vouchers.prev')) ?></span><?php endif; ?>
+        <?php if ($nav['pos']): ?><span class="v-nav-pos muted small"><?= (int) $nav['pos'] ?> / <?= (int) $nav['count'] ?></span><?php endif; ?>
+        <?php if ($nav['next']): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('vouchers/' . $nav['next'])) ?>" data-v-nav="next" title="<?= e(t('vouchers.next')) ?> (→)"><?= e(t('vouchers.next')) ?> ›</a><?php else: ?><span class="btn btn-ghost btn-sm disabled"><?= e(t('vouchers.next')) ?> ›</span><?php endif; ?>
+      </nav>
+    <?php endif; ?>
     <div class="save-indicator" data-save-indicator aria-live="polite">
       <span class="save-dot"></span><span data-save-text><?= e($readonly ? t('editor.readonly') : ($v ? t('editor.saved') : t('editor.draft_autosave'))) ?></span>
+    </div>
     </div>
   </div>
 

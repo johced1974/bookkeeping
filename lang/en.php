@@ -257,4 +257,5 @@ $t += [
     'editor.ai_thinking' => 'AI is updating the voucher…', 'editor.ai_revised' => 'AI updated the voucher',
     'ai.empty_instruction' => 'Write what the AI should do.', 'audit.action.ai_instructed' => 'AI instruction',
 ];
+$t += ['vouchers.prev' => 'Previous', 'vouchers.next' => 'Next', 'vouchers.browse' => 'Browse vouchers'];
 return $t;

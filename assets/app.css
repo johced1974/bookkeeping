@@ -477,3 +477,9 @@ tr.vat-row td:first-child { box-shadow: inset 3px 0 0 #c4b5fd; }
 .sort-link .sort-arrow { font-size: 10px; opacity: .35; }
 .sort-link.on { color: var(--primary); }
 .sort-link.on .sort-arrow { opacity: 1; }
+
+.head-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.v-nav { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; background: #fff; border: 1px solid var(--border, #e5e7eb); box-shadow: 0 2px 8px rgba(15,23,42,.06); }
+.v-nav .btn.disabled { opacity: .35; pointer-events: none; }
+.v-nav-pos { padding: 0 6px; font-variant-numeric: tabular-nums; }
+.ai-note[hidden] { display: none !important; }

@@ -482,6 +482,21 @@
     }
   });
 
+  // Browse previous/next: save first, then go. Arrow keys work when no field has focus.
+  async function goNav(a) {
+    if (!a) return;
+    if (dirty || inFlight) { await save(); if (inFlight) await inFlight; }
+    location.href = a.href;
+  }
+  $$('[data-v-nav]', root).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); goNav(a); }));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const t = document.activeElement;
+    if (t && (t.matches('input, textarea, select, [contenteditable]') || t.closest('dialog[open]'))) return;
+    goNav($(`[data-v-nav=${e.key === 'ArrowLeft' ? 'prev' : 'next'}]`, root));
+  });
+
   $('[data-new-voucher]', root)?.addEventListener('click', async (e) => {
     if (dirty || inFlight) { e.preventDefault(); await save(); if (inFlight) await inFlight; location.href = e.currentTarget.href; }
   });
