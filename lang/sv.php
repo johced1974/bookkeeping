@@ -121,6 +121,7 @@ $t = [
     'report.trial_balance' => 'Saldobalans', 'report.trial_balance_desc' => 'Ingående balans, periodens rörelser och utgående balans per konto.',
     'report.ledger' => 'Huvudbok', 'report.ledger_desc' => 'Alla transaktioner per konto med löpande saldo.',
     'report.journal' => 'Grundbok', 'report.journal_desc' => 'Verifikationer i registreringsordning.',
+    'report.compare' => 'Jämför med',
     'report.income' => 'Resultaträkning', 'report.income_desc' => 'Intäkter och kostnader för perioden.',
     'report.balance' => 'Balansräkning', 'report.balance_desc' => 'Tillgångar, eget kapital och skulder per datum.',
     'report.vat_desc' => 'Momsdeklarationens rutor per period.', 'report.opening' => 'Ingående', 'report.closing' => 'Utgående',

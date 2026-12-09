@@ -108,6 +108,7 @@ $t = [
     'report.trial_balance' => 'Trial balance', 'report.trial_balance_desc' => 'Opening balance, period movements and closing balance per account.',
     'report.ledger' => 'General ledger', 'report.ledger_desc' => 'All transactions per account with running balance.',
     'report.journal' => 'Journal', 'report.journal_desc' => 'Vouchers in registration order.',
+    'report.compare' => 'Compare with',
     'report.income' => 'Income statement', 'report.income_desc' => 'Revenue and expenses for the period.',
     'report.balance' => 'Balance sheet', 'report.balance_desc' => 'Assets, equity and liabilities at a date.',
     'report.vat_desc' => 'VAT return boxes per period.', 'report.opening' => 'Opening', 'report.closing' => 'Closing',

@@ -206,6 +206,17 @@ test('SIE4 import tolerates Fortnox quirks and previews first', function () {
     assert_throws('sie.e_unbalanced', fn () => Sie4Service::import($t2, $bad));
 });
 
+test('report columns merge lines across years', function () {
+    $a = ['groups' => [['key' => 'g', 'lines' => [['number' => 3001, 'name' => 'A', 'amount' => 100]], 'sum' => 100]], 'result' => 100];
+    $b = ['groups' => [['key' => 'g', 'lines' => [['number' => 3002, 'name' => 'B', 'amount' => 50], ['number' => 3001, 'name' => 'A', 'amount' => 20]], 'sum' => 70]], 'result' => 70];
+    $c = ReportService::columns([$a, $b]);
+    assert_eq([3001, 3002], array_column($c['groups'][0]['lines'], 'number'));
+    assert_eq([100, 20], $c['groups'][0]['lines'][0]['amounts']);
+    assert_eq([0, 50], $c['groups'][0]['lines'][1]['amounts']);
+    assert_eq([100, 70], $c['groups'][0]['sums']);
+    assert_eq([100, 70], $c['result']);
+});
+
 test('tenant isolation: vouchers of another tenant are invisible', function () {
     $t1 = make_company();
     $t2 = TenantService::create(['name' => 'Annat AB', 'org_nr' => '556677-8899'], Auth::id(), 2026);

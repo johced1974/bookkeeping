@@ -104,12 +104,57 @@ final class ReportController extends Controller
         return $this->view('reports/journal', ['year' => $year, 'from' => $from, 'to' => $to, 'vouchers' => ReportService::journal(Tenant::id(), (int) $year['id'], $from, $to)]);
     }
 
+    /**
+     * Columns for the income statement / balance sheet: the selected year first, then the years
+     * ticked under "Jämför med" (default: the previous year). Comparison years use the same part
+     * of their year as the selected range (e.g. Jan–Jun 2026 vs Jan–Jun 2025).
+     */
+    private function columns(Request $r, array $year, string $from, string $to): array
+    {
+        $all = FiscalYearService::all(Tenant::id());
+        $picked = $r->input('cmp');
+        if ($picked === null) {
+            $prev = FiscalYearService::previous(Tenant::id(), $year);
+            $ids = $prev ? [(int) $prev['id']] : [];
+        } else {
+            $ids = array_map('intval', array_filter((array) $picked, fn ($v) => $v !== ''));
+        }
+        $cols = [['year' => $year, 'from' => $from, 'to' => $to]];
+        $shift = function (string $date, array $src, array $dst): string {
+            $months = (new \DateTimeImmutable($src['start_date']))->diff(new \DateTimeImmutable($dst['start_date']));
+            $m = $months->y * 12 + $months->m;
+            $sign = $dst['start_date'] < $src['start_date'] ? '-' : '+';
+            $d = (new \DateTimeImmutable($date))->modify("$sign$m months")->format('Y-m-d');
+            return max($dst['start_date'], min($dst['end_date'], $d));
+        };
+        foreach ($all as $y) {
+            if ((int) $y['id'] === (int) $year['id'] || !in_array((int) $y['id'], $ids, true)) {
+                continue;
+            }
+            $cf = $from === $year['start_date'] ? $y['start_date'] : $shift($from, $year, $y);
+            $ct = $to === $year['end_date'] ? $y['end_date'] : $shift($to, $year, $y);
+            $cols[] = ['year' => $y, 'from' => $cf, 'to' => max($cf, $ct)];
+        }
+        return [$cols, $all, $ids];
+    }
+
+    private static function colLabel(array $c): string
+    {
+        $y = $c['year'];
+        $full = $c['from'] === $y['start_date'] && $c['to'] === $y['end_date'];
+        $name = substr($y['start_date'], 5) === '01-01' && substr($y['end_date'], 5) === '12-31' ? substr($y['start_date'], 0, 4) : substr($y['start_date'], 0, 7) . '–' . substr($y['end_date'], 0, 7);
+        return $full ? $name : $name . ' (' . substr($c['from'], 5) . '–' . substr($c['to'], 5) . ')';
+    }
+
     public function income(Request $r): Response
     {
         $this->tenant();
         $year = $this->year();
         [$from, $to] = $this->range($r, $year);
-        return $this->view('reports/income', ['year' => $year, 'from' => $from, 'to' => $to, 'report' => ReportService::incomeStatement(Tenant::id(), $year, $from, $to)]);
+        [$cols, $all, $ids] = $this->columns($r, $year, $from, $to);
+        $reports = array_map(fn ($c) => ReportService::incomeStatement(Tenant::id(), $c['year'], $c['from'], $c['to']), $cols);
+        return $this->view('reports/income', ['year' => $year, 'from' => $from, 'to' => $to, 'report' => ReportService::columns($reports),
+            'cols' => array_map(fn ($c) => $c + ['label' => self::colLabel($c)], $cols), 'allYears' => $all, 'cmpIds' => $ids]);
     }
 
     public function balance(Request $r): Response
@@ -117,6 +162,9 @@ final class ReportController extends Controller
         $this->tenant();
         $year = $this->year();
         [, $to] = $this->range($r, $year);
-        return $this->view('reports/balance', ['year' => $year, 'to' => $to, 'report' => ReportService::balanceSheet(Tenant::id(), $year, $to)]);
+        [$cols, $all, $ids] = $this->columns($r, $year, $year['start_date'], $to);
+        $reports = array_map(fn ($c) => ReportService::balanceSheet(Tenant::id(), $c['year'], $c['to']), $cols);
+        $cols = array_map(fn ($c) => $c + ['label' => $c['to'] === $c['year']['end_date'] ? self::colLabel($c) : $c['to']], $cols);
+        return $this->view('reports/balance', ['year' => $year, 'to' => $to, 'report' => ReportService::columns($reports), 'cols' => $cols, 'allYears' => $all, 'cmpIds' => $ids]);
     }
 }

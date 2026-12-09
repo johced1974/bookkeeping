@@ -166,6 +166,35 @@ final class ReportService
         return ['groups' => $groups, 'result' => $result];
     }
 
+    /**
+     * Put several statements (one per column, from incomeStatement() or balanceSheet())
+     * side by side: every group gets the union of lines, with one amount per column.
+     */
+    public static function columns(array $reports): array
+    {
+        $out = [];
+        foreach ($reports[0]['groups'] as $gi => $g) {
+            $lines = [];
+            foreach ($reports as $ci => $rep) {
+                foreach ($rep['groups'][$gi]['lines'] as $l) {
+                    $k = $l['number'] === null ? 'x' . $l['name'] : (string) $l['number'];
+                    $lines[$k] ??= ['number' => $l['number'], 'name' => $l['name'], 'amounts' => array_fill(0, count($reports), 0)];
+                    $lines[$k]['amounts'][$ci] = $l['amount'];
+                }
+            }
+            uksort($lines, fn ($a, $b) => (str_starts_with((string) $a, 'x') <=> str_starts_with((string) $b, 'x')) ?: strnatcmp((string) $a, (string) $b));
+            $g['lines'] = array_values($lines);
+            $g['sums'] = array_map(fn ($rep) => $rep['groups'][$gi]['sum'], $reports);
+            unset($g['sum']);
+            $out[] = $g;
+        }
+        return [
+            'groups' => $out,
+            'result' => array_map(fn ($rep) => $rep['result'], $reports),
+            'totals' => isset($reports[0]['totals']) ? array_map(fn ($rep) => $rep['totals'], $reports) : null,
+        ];
+    }
+
     /** Balance sheet at $to. The year's not yet closed result is shown under equity. */
     public static function balanceSheet(int $tenantId, array $year, string $to): array
     {
