@@ -15,6 +15,31 @@ $active = function (string $prefix) use ($path): string {
     return ($prefix === '/' ? $path === '/' : str_starts_with($path, $prefix)) ? ' active' : '';
 };
 $companyCount = $user ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_memberships WHERE user_id = ?', [$user['id']]) : 0;
+// Onboarding: welcome screen (once per session until hidden) and a short tour per page.
+$onb = App\Controllers\OnboardingController::state($user);
+$tourPage = match (true) {
+    $path === '/' => 'dashboard',
+    $path === '/vouchers' => 'vouchers',
+    $path === '/vouchers/new' || (bool) preg_match('#^/vouchers/\d+$#', $path) => 'editor',
+    $path === '/reports/vat' => 'vat',
+    $path === '/reports' => 'reports',
+    $path === '/accounts' => 'accounts',
+    $path === '/sie' => 'sie',
+    $path === '/company/api' => 'api',
+    $path === '/years' => 'years',
+    $path === '/company/members' => 'members',
+    default => null,
+};
+$tourSteps = [];
+if ($tenant && $tourPage) {
+    foreach ((require dirname(__DIR__) . '/layout/_tours.php')[$tourPage] ?? [] as [$sel, $key]) {
+        $tourSteps[] = ['sel' => $sel, 'title' => t('tour.' . $key . '.t'), 'text' => t('tour.' . $key . '.d')];
+    }
+}
+$showWelcome = $tenant && $user && empty($onb['welcome_hidden']) && empty($_SESSION['welcome_shown']);
+if ($showWelcome) {
+    $_SESSION['welcome_shown'] = true;
+}
 $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND status = \'draft\'', [$tenant['id']]) : 0;
 ?><!DOCTYPE html>
 <html lang="<?= e(I18n::locale()) ?>">
@@ -101,6 +126,11 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
         <?php if ($tenant && Tenant::canWrite()): ?>
           <a class="btn btn-primary btn-new" href="<?= e(url('vouchers/new')) ?>" title="<?= e(t('vouchers.new')) ?>"><i class="ico ico-plus"></i><span><?= e(t('vouchers.new')) ?></span></a>
         <?php endif; ?>
+        <?php if ($tenant): ?><button type="button" class="help-btn" data-help aria-label="<?= e(t('tour.help')) ?>" title="<?= e(t('tour.help')) ?>">?</button>
+        <div class="help-menu" data-help-menu hidden>
+          <?php if ($tourSteps): ?><button type="button" data-tour-start>🧭 <?= e(t('tour.replay')) ?></button><?php endif; ?>
+          <button type="button" data-welcome-open>👋 <?= e(t('welcome.show')) ?></button>
+        </div><?php endif; ?>
         <div class="user-menu">
           <span class="avatar user-avatar"><?= e(mb_strtoupper(mb_substr($user['name'] ?? '?', 0, 1))) ?></span>
           <span class="user-name"><?= e($user['name'] ?? '') ?></span>
@@ -117,6 +147,28 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     </main>
   </div>
 </div>
+<?php if ($tenant): ?>
+<dialog id="welcome-dialog" class="dialog welcome"<?= $showWelcome ? ' data-auto' : '' ?>>
+  <div class="welcome-hero">
+    <div class="welcome-mark">✨</div>
+    <h2><?= e(t('welcome.title')) ?></h2>
+    <p><?= e(t('welcome.lead')) ?></p>
+  </div>
+  <div class="welcome-grid">
+    <?php foreach ([['🧾', 'vouchers'], ['📷', 'ai'], ['%', 'vat'], ['📊', 'reports'], ['⇄', 'sie'], ['🔌', 'api'], ['🏢', 'companies'], ['🧪', 'test']] as [$ico, $k]): ?>
+      <div class="welcome-item"><span class="welcome-ico"><?= $ico ?></span><div><strong><?= e(t('welcome.' . $k . '.t')) ?></strong><span><?= e(t('welcome.' . $k . '.d')) ?></span></div></div>
+    <?php endforeach; ?>
+  </div>
+  <div class="welcome-foot">
+    <label class="check"><input type="checkbox" data-welcome-hide<?= !empty($onb['welcome_hidden']) ? ' checked' : '' ?>><span><?= e(t('welcome.dont_show')) ?></span></label>
+    <div class="welcome-actions">
+      <?php if ($tourSteps): ?><button type="button" class="btn btn-ghost" data-welcome-tour><?= e(t('welcome.tour')) ?></button><?php endif; ?>
+      <button type="button" class="btn btn-primary" data-welcome-close autofocus><?= e(t('welcome.start')) ?></button>
+    </div>
+  </div>
+</dialog>
+<script type="application/json" id="tour-data"><?= json_encode(['page' => $tourPage, 'steps' => $tourSteps, 'done' => !empty($onb['tours'][$tourPage ?? '']), 'labels' => ['next' => t('tour.next'), 'skip' => t('tour.skip'), 'done' => t('tour.done'), 'back' => t('tour.back')]], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<?php endif; ?>
 <script>window.BK = { base: <?= json_encode(rtrim(url(''), '/')) ?>, locale: <?= json_encode(I18n::locale()) ?>, csrf: <?= json_encode(App\Core\Csrf::token()) ?> };</script>
 <script src="<?= e(asset('app.js')) ?>"></script>
 </body>

@@ -734,3 +734,96 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
   const b = f.querySelector('button'); if (!b) return;
   setTimeout(() => { b.disabled = true; b.classList.add('busy'); b.insertAdjacentHTML('afterbegin', '<span class="spinner"></span> '); }, 0);
 }));
+
+// ---------- Onboarding: welcome screen + guided tour ----------
+(function () {
+  const dataEl = document.getElementById('tour-data');
+  if (!dataEl) return;
+  const T = JSON.parse(dataEl.textContent);
+  const post = (body) => fetch(BK.base + '/api/onboarding', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
+    body: JSON.stringify(Object.assign({ _csrf: BK.csrf }, body)),
+  }).catch(() => {});
+  const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+
+  // Help menu
+  const helpBtn = document.querySelector('[data-help]'), helpMenu = document.querySelector('[data-help-menu]');
+  helpBtn?.addEventListener('click', (e) => { e.stopPropagation(); helpMenu.hidden = !helpMenu.hidden; });
+  document.addEventListener('click', (e) => { if (helpMenu && !helpMenu.hidden && !helpMenu.contains(e.target)) helpMenu.hidden = true; });
+
+  // Welcome
+  const dlg = document.getElementById('welcome-dialog');
+  const hide = dlg?.querySelector('[data-welcome-hide]');
+  let welcomeOpen = false;
+  const openWelcome = () => { if (!dlg) return; helpMenu && (helpMenu.hidden = true); dlg.showModal(); welcomeOpen = true; };
+  const closeWelcome = (thenTour) => {
+    if (!dlg) return;
+    post({ welcome_hidden: !!hide.checked });
+    dlg.close(); welcomeOpen = false;
+    if (thenTour) start(); else if (!T.done) setTimeout(start, 250);
+  };
+  dlg?.querySelector('[data-welcome-close]')?.addEventListener('click', () => closeWelcome(false));
+  dlg?.querySelector('[data-welcome-tour]')?.addEventListener('click', () => closeWelcome(true));
+  dlg?.addEventListener('cancel', (e) => { e.preventDefault(); closeWelcome(false); });
+  document.querySelector('[data-welcome-open]')?.addEventListener('click', openWelcome);
+
+  // Tour
+  let idx = -1, steps = [], tip = null, ring = null;
+  function end(markDone) {
+    tip?.remove(); ring?.remove(); tip = ring = null; idx = -1;
+    window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true);
+    if (markDone && T.page) { post({ tour_done: T.page }); T.done = true; }
+  }
+  function place() {
+    if (idx < 0 || !tip) return;
+    const el = steps[idx].el, r = el.getBoundingClientRect(), pad = 6;
+    Object.assign(ring.style, { top: (r.top - pad) + 'px', left: (r.left - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px' });
+    const W = document.documentElement.clientWidth, H = window.innerHeight, tw = tip.offsetWidth, th = tip.offsetHeight, gap = 14;
+    let below = r.bottom + gap + th < H || r.top - gap - th < 0;
+    let top = below ? r.bottom + gap : r.top - gap - th;
+    top = Math.max(8, Math.min(top, H - th - 8));
+    let left = Math.max(10, Math.min(r.left + r.width / 2 - tw / 2, W - tw - 10));
+    Object.assign(tip.style, { top: top + 'px', left: left + 'px' });
+    tip.dataset.side = below ? 'below' : 'above';
+    const arrow = tip.querySelector('.tour-arrow');
+    arrow.style.left = Math.max(16, Math.min(r.left + r.width / 2 - left, tw - 16)) + 'px';
+  }
+  function show(i) {
+    idx = i;
+    const s = steps[i];
+    s.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tip.querySelector('.tour-count').textContent = (i + 1) + ' / ' + steps.length;
+    tip.querySelector('.tour-title').textContent = s.title;
+    tip.querySelector('.tour-text').textContent = s.text;
+    tip.querySelector('[data-tour-back]').hidden = i === 0;
+    tip.querySelector('[data-tour-next]').textContent = i === steps.length - 1 ? T.labels.done : T.labels.next;
+    place(); setTimeout(place, 350);
+    tip.querySelector('[data-tour-next]').focus({ preventScroll: true });
+  }
+  function start() {
+    end(false);
+    if (helpMenu) helpMenu.hidden = true;
+    if (document.body.classList.contains('nav-open')) document.body.classList.remove('nav-open');
+    steps = (T.steps || []).map((s) => Object.assign({}, s, { el: Array.from(document.querySelectorAll(s.sel)).find(visible) })).filter((s) => s.el);
+    if (!steps.length) return;
+    ring = document.createElement('div'); ring.className = 'tour-ring';
+    tip = document.createElement('div'); tip.className = 'tour-tip'; tip.setAttribute('role', 'dialog');
+    tip.innerHTML = '<span class="tour-arrow"></span><div class="tour-count"></div><div class="tour-title"></div><div class="tour-text"></div>'
+      + '<div class="tour-actions"><button type="button" class="link-btn tour-skip" data-tour-skip></button><span class="tour-spacer"></span>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-tour-back></button><button type="button" class="btn btn-primary btn-sm" data-tour-next></button></div>';
+    tip.querySelector('[data-tour-skip]').textContent = T.labels.skip;
+    tip.querySelector('[data-tour-back]').textContent = T.labels.back;
+    tip.querySelector('[data-tour-skip]').addEventListener('click', () => end(true));
+    tip.querySelector('[data-tour-back]').addEventListener('click', () => show(idx - 1));
+    tip.querySelector('[data-tour-next]').addEventListener('click', () => (idx < steps.length - 1 ? show(idx + 1) : end(true)));
+    document.body.append(ring, tip);
+    window.addEventListener('resize', place); window.addEventListener('scroll', place, true);
+    show(0);
+  }
+  document.addEventListener('keydown', (e) => { if (idx >= 0 && e.key === 'Escape') end(true); });
+  document.querySelector('[data-tour-start]')?.addEventListener('click', start);
+
+  if (dlg && dlg.hasAttribute('data-auto')) openWelcome();
+  else if (!T.done && T.steps && T.steps.length) setTimeout(start, 500);
+})();
