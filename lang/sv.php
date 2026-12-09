@@ -272,4 +272,9 @@ $t += [
     'accounts.vat_rate' => 'Momssats', 'accounts.vat_rate_none' => '— Ingen automatisk moms —',
     'editor.vat_rate' => 'Momssats', 'editor.vat_row' => 'Moms',
 ];
+$t += [
+    'editor.ai_ask' => 'Fråga AI', 'editor.ai_ask_ph' => 'Säg till AI, t.ex. "Betalt med mitt privata AMEX-kort" eller "Det här var representation"',
+    'editor.ai_thinking' => 'AI uppdaterar verifikationen…', 'editor.ai_revised' => 'AI har uppdaterat verifikationen',
+    'ai.empty_instruction' => 'Skriv vad AI ska göra.', 'audit.action.ai_instructed' => 'AI-instruktion',
+];
 return $t;

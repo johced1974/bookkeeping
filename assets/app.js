@@ -558,6 +558,40 @@
     aiNote.hidden = false; aiNote.className = 'ai-note ' + cls; aiNote.innerHTML = html;
   }
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function applySuggestion(s, title) {
+    if (s.date) $('[data-f=date]', root).value = s.date;
+    if (s.description) $('[data-f=description]', root).value = s.description;
+    if (s.rows && s.rows.length) {
+      tbody.innerHTML = '';
+      s.rows.forEach((r) => addRow(r));
+      ensureTrailingRow();
+      totals();
+    }
+    let html = '<strong>✨ ' + esc(title) + '</strong><div>' + esc(L.ai_check) + '</div>';
+    if (s.unknown_accounts && s.unknown_accounts.length) html += '<div class="warn">' + esc(L.ai_unknown_accounts) + ' ' + esc(s.unknown_accounts.join(', ')) + '</div>';
+    if (s.notes) html += '<div class="notes">' + esc(s.notes) + '</div>';
+    showAiNote('done', html);
+    dirty = true; save();
+  }
+  const askForm = $('[data-ai-ask]', root);
+  askForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = askForm.instruction, text = input.value.trim();
+    if (!text || aiBusy || ro) return;
+    aiBusy = true; askForm.classList.add('busy'); input.disabled = true;
+    showAiNote('busy', '<span class="spinner"></span> ' + esc(L.ai_thinking));
+    try {
+      if (inFlight) await inFlight;
+      const p = payload();
+      const s = await api('/api/ai/instruct', { _csrf: BK.csrf, voucher_id: state.id || 0, date: p.date, description: p.description, rows: p.rows, instruction: text });
+      applySuggestion(s, L.ai_revised);
+      input.value = '';
+    } catch (err) {
+      showAiNote('error', esc(L.ai_failed) + ' ' + esc(err.message));
+    } finally {
+      aiBusy = false; askForm.classList.remove('busy'); input.disabled = false; input.focus();
+    }
+  });
   async function aiSuggest(attId, manual) {
     if (aiBusy || ro) return;
     if (manual && rows().some((r) => r.debit || r.credit) && !confirm(L.ai_replace)) return;
@@ -565,19 +599,7 @@
     showAiNote('busy', '<span class="spinner"></span> ' + esc(L.ai_reading));
     try {
       const s = await api('/api/attachments/' + attId + '/suggest', { _csrf: BK.csrf });
-      if (s.date) $('[data-f=date]', root).value = s.date;
-      if (s.description) $('[data-f=description]', root).value = s.description;
-      if (s.rows && s.rows.length) {
-        tbody.innerHTML = '';
-        s.rows.forEach((r) => addRow(r));
-        ensureTrailingRow();
-        totals();
-      }
-      let html = '<strong>✨ ' + esc(L.ai_filled) + '</strong><div>' + esc(L.ai_check) + '</div>';
-      if (s.unknown_accounts && s.unknown_accounts.length) html += '<div class="warn">' + esc(L.ai_unknown_accounts) + ' ' + esc(s.unknown_accounts.join(', ')) + '</div>';
-      if (s.notes) html += '<div class="notes">' + esc(s.notes) + '</div>';
-      showAiNote('done', html);
-      dirty = true; save();
+      applySuggestion(s, L.ai_filled);
     } catch (e) {
       showAiNote('error', esc(L.ai_failed) + ' ' + esc(e.message));
     } finally {

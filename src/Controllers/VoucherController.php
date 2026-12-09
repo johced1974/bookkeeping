@@ -172,6 +172,19 @@ final class VoucherController extends Controller
         return Response::json(\App\Services\ReceiptAiService::suggest(Tenant::id(), $this->intParam($r, 'id')));
     }
 
+    /** JSON: revise the voucher in the editor from a plain-language instruction (not saved; the editor fills it in). */
+    public function aiInstruct(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $vid = (int) ($r->post['voucher_id'] ?? 0);
+        if ($vid && !VoucherService::find(Tenant::id(), $vid)) {
+            throw new HttpException(404);
+        }
+        $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? [])];
+        return Response::json(\App\Services\ReceiptAiService::instruct(Tenant::id(), $vid ?: null, $current, (string) ($r->post['instruction'] ?? '')));
+    }
+
     public function attachment(Request $r): Response
     {
         $this->tenant();

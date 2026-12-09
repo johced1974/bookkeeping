@@ -22,7 +22,7 @@ $state = [
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
-foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row'] as $k) {
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
 ?>
@@ -79,6 +79,14 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
         </table>
       </div>
       <div class="editor-errors" data-errors></div>
+      <?php if (App\Services\ReceiptAiService::enabled() && !$readonly): ?>
+      <form class="ai-ask" data-ai-ask autocomplete="off">
+        <span class="ai-ask-ico">✨</span>
+        <input name="instruction" maxlength="2000" placeholder="<?= e(t('editor.ai_ask_ph')) ?>" aria-label="<?= e(t('editor.ai_ask')) ?>">
+        <button class="btn btn-primary btn-sm ai-ask-btn"><?= e(t('editor.ai_ask')) ?></button>
+      </form>
+      <?php endif; ?>
+      <div class="ai-note" data-ai-note hidden></div>
 
       <div class="editor-actions">
         <div class="left">
@@ -113,7 +121,6 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <?php if (App\Services\ReceiptAiService::enabled() && !$readonly): ?><small class="ai-hint">✨ <?= e(t('editor.ai_hint')) ?></small><?php endif; ?>
         </div>
         <ul class="att-list" data-attachments></ul>
-        <div class="ai-note" data-ai-note hidden></div>
       </section>
       <?php if ($history): ?>
       <section class="card">

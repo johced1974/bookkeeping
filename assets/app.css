@@ -460,3 +460,14 @@ details summary { cursor: pointer; color: var(--primary); font-weight: 600; font
 
 .badge.vat-rate { margin-left: 6px; background: #f3e8ff; color: #7c3aed; }
 tr.vat-row td:first-child { box-shadow: inset 3px 0 0 #c4b5fd; }
+
+.ai-ask { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 8px 8px 8px 14px; border-radius: 14px; border: 1px solid #e9d5ff;
+  background: linear-gradient(135deg, #faf5ff, #f5f3ff 60%, #fdf4ff); box-shadow: 0 6px 18px rgba(124,58,237,.10); }
+.ai-ask:focus-within { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(167,139,250,.25), 0 6px 18px rgba(124,58,237,.12); }
+.ai-ask input { flex: 1; border: 0; background: transparent; font: inherit; padding: 6px 0; outline: none; min-width: 0; }
+.ai-ask .ai-ask-btn { background: linear-gradient(135deg, #8b5cf6, #d946ef); border: 0; }
+.ai-ask.busy { opacity: .7; }
+.editor-main .ai-note { margin: 12px 0 0; }
+.ai-ask input, .ai-ask input:focus { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 6px 0 !important; }
+.editor-card .ai-ask, .editor-card .ai-note { margin-left: 22px; margin-right: 22px; }
+.editor-card .ai-note { margin-bottom: 18px; }
