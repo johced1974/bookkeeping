@@ -259,3 +259,13 @@ test('default VAT rates per account', function () {
     assert_eq(2621, App\Services\AccountService::vatAccountFor(3002, 12));
     assert_eq(2641, App\Services\AccountService::vatAccountFor(5410, 25));
 });
+
+test('possible duplicates: same amount within 3 days and 2 %', function () {
+    $t = make_company();
+    $a = VoucherService::createPosted($t, v('2026-07-20', 'Hotel', [[5832, '1056,25', ''], [1930, '', '1056,25']]));
+    $b = VoucherService::createDraft($t, v('2026-07-20', 'Hotel', [[5832, '1048,06', ''], [2893, '', '1048,06']]));
+    $d = VoucherService::possibleDuplicates($t, $b, null, '2026-07-21', 104806);
+    assert_eq([$a], array_column($d, 'id'));
+    assert_eq([], VoucherService::possibleDuplicates($t, $b, null, '2026-08-01', 104806));
+    assert_eq([], VoucherService::possibleDuplicates($t, $b, null, '2026-07-20', 90000));
+});

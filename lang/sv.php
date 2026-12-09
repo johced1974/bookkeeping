@@ -278,4 +278,8 @@ $t += [
     'ai.empty_instruction' => 'Skriv vad AI ska göra.', 'audit.action.ai_instructed' => 'AI-instruktion',
 ];
 $t += ['vouchers.prev' => 'Föregående', 'vouchers.next' => 'Nästa', 'vouchers.browse' => 'Bläddra bland verifikationer'];
+$t += [
+    'editor.dup_file' => 'Det här underlaget finns redan på en annan verifikation:', 'editor.dup_amount' => 'Möjlig dubblett: nästan samma belopp och datum som',
+    'editor.dup_continue' => 'Fortsätt ändå', 'editor.dup_cancel' => 'Avbryt och ta bort underlaget', 'editor.dup_removed' => 'Underlaget togs bort.',
+];
 return $t;

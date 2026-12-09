@@ -559,7 +559,17 @@
         const res = await fetch(BK.base + '/api/vouchers/' + state.id + '/attachments', { method: 'POST', body: fd, headers: { Accept: 'application/json', 'X-CSRF-Token': BK.csrf }, credentials: 'same-origin' });
         const j = await res.json();
         if (!res.ok) throw new Error(j.error || L.upload_failed);
-        temp.replaceWith(attItem(j));
+        const item = attItem(j);
+        temp.replaceWith(item);
+        // Same file already attached to another voucher: ask before going on.
+        if (j.duplicates && j.duplicates.length) {
+          const goOn = await askDuplicate(j.duplicates, L.dup_file);
+          if (!goOn) {
+            try { await api('/api/attachments/' + j.id + '/delete', { _csrf: BK.csrf }); item.remove(); } catch (_) { /* ignore */ }
+            showAiNote('error', esc(L.dup_removed));
+            continue;
+          }
+        }
         // Read the first receipt automatically when the voucher has no amounts yet.
         if (state.ai && !rows().some((r) => r.debit || r.credit) && j.mime !== 'image/heic') aiSuggest(j.id, false);
       } catch (e) { temp.remove(); alert(L.upload_failed + ': ' + e.message); }
@@ -585,8 +595,24 @@
     let html = '<strong>✨ ' + esc(title) + '</strong><div>' + esc(L.ai_check) + '</div>';
     if (s.unknown_accounts && s.unknown_accounts.length) html += '<div class="warn">' + esc(L.ai_unknown_accounts) + ' ' + esc(s.unknown_accounts.join(', ')) + '</div>';
     if (s.notes) html += '<div class="notes">' + esc(s.notes) + '</div>';
+    if (s.duplicates && s.duplicates.length) html += '<div class="dup-inline"><strong>⚠ ' + esc(L.dup_amount) + '</strong>' + dupList(s.duplicates) + '</div>';
     showAiNote('done', html);
     dirty = true; save();
+  }
+  // Duplicate warning with Continue / Cancel. Resolves true to continue.
+  function dupList(d) {
+    return '<ul class="dup-list">' + d.map((x) => '<li><a href="' + esc(BK.base + '/vouchers/' + x.id) + '" target="_blank" rel="noopener">' + esc(x.label) + '</a> · ' + esc(x.date) + ' · ' + esc(x.description || '') + '</li>').join('') + '</ul>';
+  }
+  function askDuplicate(d, text) {
+    return new Promise((resolve) => {
+      showAiNote('dup', '<strong>⚠ ' + esc(text) + '</strong>' + dupList(d)
+        + '<div class="dup-actions"><button type="button" class="btn btn-sm btn-ghost" data-dup="no">' + esc(L.dup_cancel) + '</button>'
+        + '<button type="button" class="btn btn-sm btn-primary" data-dup="yes">' + esc(L.dup_continue) + '</button></div>');
+      aiNote.querySelectorAll('[data-dup]').forEach((b) => b.addEventListener('click', () => {
+        aiNote.hidden = true;
+        resolve(b.dataset.dup === 'yes');
+      }));
+    });
   }
   const askForm = $('[data-ai-ask]', root);
   askForm?.addEventListener('submit', async (e) => {

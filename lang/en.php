@@ -258,4 +258,8 @@ $t += [
     'ai.empty_instruction' => 'Write what the AI should do.', 'audit.action.ai_instructed' => 'AI instruction',
 ];
 $t += ['vouchers.prev' => 'Previous', 'vouchers.next' => 'Next', 'vouchers.browse' => 'Browse vouchers'];
+$t += [
+    'editor.dup_file' => 'This receipt is already attached to another voucher:', 'editor.dup_amount' => 'Possible duplicate: about the same amount and date as',
+    'editor.dup_continue' => 'Continue anyway', 'editor.dup_cancel' => 'Cancel and remove the receipt', 'editor.dup_removed' => 'The receipt was removed.',
+];
 return $t;

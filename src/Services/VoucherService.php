@@ -378,6 +378,38 @@ final class VoucherService
         return self::snapshot($v) == $data;
     }
 
+    /**
+     * Possible duplicates of a receipt: other vouchers with the same attachment file (sha256),
+     * or with about the same total (within 2 %, e.g. another exchange rate) dated within 3 days. Returns [{id, label, date, description, reason}].
+     */
+    public static function possibleDuplicates(int $tenantId, int $excludeVoucherId, ?string $sha256 = null, ?string $date = null, ?int $totalOre = null): array
+    {
+        $out = [];
+        $label = fn (array $v) => $v['status'] === 'posted' ? $v['series'] . $v['number'] : \App\Core\I18n::get('vouchers.status_draft');
+        if ($sha256) {
+            foreach (Db::all(
+                'SELECT DISTINCT v.id, v.series, v.number, v.status, v.voucher_date, v.description FROM bookkeeping_attachments a
+                 JOIN bookkeeping_vouchers v ON v.id = a.voucher_id
+                 WHERE a.tenant_id = ? AND a.sha256 = ? AND v.id <> ? ORDER BY v.id',
+                [$tenantId, $sha256, $excludeVoucherId]
+            ) as $v) {
+                $out[(int) $v['id']] = ['id' => (int) $v['id'], 'label' => $label($v), 'date' => $v['voucher_date'], 'description' => (string) $v['description'], 'reason' => 'same_file'];
+            }
+        }
+        if ($date && $totalOre) {
+            foreach (Db::all(
+                'SELECT v.id, v.series, v.number, v.status, v.voucher_date, v.description, SUM(r.debit_ore) AS total
+                 FROM bookkeeping_vouchers v JOIN bookkeeping_voucher_rows r ON r.voucher_id = v.id
+                 WHERE v.tenant_id = ? AND v.id <> ? AND v.voucher_date BETWEEN DATE_SUB(?, INTERVAL 3 DAY) AND DATE_ADD(?, INTERVAL 3 DAY)
+                 GROUP BY v.id HAVING ABS(total - ?) <= GREATEST(100, ? * 0.02) ORDER BY v.voucher_date',
+                [$tenantId, $excludeVoucherId, $date, $date, $totalOre, $totalOre]
+            ) as $v) {
+                $out[(int) $v['id']] ??= ['id' => (int) $v['id'], 'label' => $label($v), 'date' => $v['voucher_date'], 'description' => (string) $v['description'], 'reason' => 'same_amount'];
+            }
+        }
+        return array_values($out);
+    }
+
     /** List vouchers for a year with totals. */
     public static function list(int $tenantId, int $yearId, array $filter = []): array
     {

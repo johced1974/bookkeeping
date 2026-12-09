@@ -187,7 +187,8 @@ final class VoucherController extends Controller
         }
         $aid = AttachmentService::store(Tenant::id(), $id, $f['tmp_name'], (string) $f['name']);
         $a = AttachmentService::find(Tenant::id(), $aid);
-        return Response::json(['id' => $aid, 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $aid)]);
+        $dups = VoucherService::possibleDuplicates(Tenant::id(), $id, (string) $a['sha256']);
+        return Response::json(['id' => $aid, 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $aid), 'duplicates' => $dups]);
     }
 
     /** JSON: read an attachment with AI and return a suggested voucher (not saved; the editor fills it in). */
@@ -195,7 +196,11 @@ final class VoucherController extends Controller
     {
         $this->tenant();
         Tenant::requireWrite();
-        return Response::json(\App\Services\ReceiptAiService::suggest(Tenant::id(), $this->intParam($r, 'id')));
+        $aid = $this->intParam($r, 'id');
+        $s = \App\Services\ReceiptAiService::suggest(Tenant::id(), $aid);
+        $att = AttachmentService::find(Tenant::id(), $aid);
+        $s['duplicates'] = $this->dupsFor($s, (int) $att['voucher_id']);
+        return Response::json($s);
     }
 
     /** JSON: revise the voucher in the editor from a plain-language instruction (not saved; the editor fills it in). */
@@ -209,6 +214,16 @@ final class VoucherController extends Controller
         }
         $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? [])];
         return Response::json(\App\Services\ReceiptAiService::instruct(Tenant::id(), $vid ?: null, $current, (string) ($r->post['instruction'] ?? '')));
+    }
+
+    /** Duplicates for an AI suggestion: same total within 3 days of its date. */
+    private function dupsFor(array $s, int $voucherId): array
+    {
+        $total = 0;
+        foreach ($s['rows'] as $row) {
+            $total += (int) round((float) str_replace(',', '.', (string) $row['debit']) * 100);
+        }
+        return $s['date'] && $total ? VoucherService::possibleDuplicates(Tenant::id(), $voucherId, null, $s['date'], $total) : [];
     }
 
     public function attachment(Request $r): Response
