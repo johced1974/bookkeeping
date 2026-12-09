@@ -169,6 +169,12 @@ fieldset.card { min-width: 0; }
 input, select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid #d8deea; border-radius: 9px; padding: 9px 11px; transition: border-color .15s, box-shadow .15s; outline: none; min-width: 0; }
 input:focus, select:focus, textarea:focus { border-color: #818cf8; box-shadow: 0 0 0 4px rgba(99,102,241,.14); }
 input[readonly] { background: #f8fafc; }
+input[type=file] { padding: 6px; background: linear-gradient(180deg, #fafaff, #f5f7ff); border-style: dashed; border-color: #c7d2fe; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+input[type=file]:hover { border-color: var(--primary); }
+input[type=file]::file-selector-button { margin-right: 12px; border: 1px solid transparent; border-radius: 8px; padding: 7px 14px; font: 600 13px var(--font); color: #fff; background: var(--grad-primary); box-shadow: var(--shadow-glow), inset 0 1px 0 rgba(255,255,255,.2); cursor: pointer; transition: box-shadow .15s, transform .12s; }
+input[type=file]::file-selector-button:hover { box-shadow: 0 10px 22px -10px rgba(79,70,229,.75), inset 0 1px 0 rgba(255,255,255,.25); transform: translateY(-1px); }
+.steps { margin: 6px 0 16px; padding-left: 22px; display: grid; gap: 6px; color: var(--ink-2); }
+.steps li::marker { color: var(--primary); font-weight: 700; }
 select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; background-size: 15px; padding-right: 30px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: 12px; font-weight: 650; color: var(--ink-2); }

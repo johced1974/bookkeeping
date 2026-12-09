@@ -41,6 +41,12 @@
 </div>
 <section class="card">
   <h2><?= e(t('api.docs')) ?></h2>
+  <ol class="steps">
+    <li><?= e(t('api.step1')) ?></li>
+    <li><?= e(t('api.step2')) ?></li>
+    <li><?= e(t('api.step3')) ?></li>
+    <li><?= e(t('api.step4')) ?></li>
+  </ol>
   <p class="muted"><?= e(t('api.docs_sub')) ?></p>
   <pre class="code"><?= e(<<<TXT
 # Create a verifikat (posted directly). Safe to retry: the same source + external_id is only booked once.

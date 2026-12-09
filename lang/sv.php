@@ -176,7 +176,7 @@ $t = [
     'api.read_write' => 'Läsa och bokföra', 'api.read_only' => 'Endast läsa', 'api.revoke' => 'Återkalla', 'api.revoked_badge' => 'Återkallad',
     'api.revoked' => 'Nyckeln är återkallad.', 'api.confirm_revoke' => 'Återkalla nyckeln? System som använder den slutar fungera.',
     'api.create' => 'Skapa nyckel', 'api.name_ph' => 'T.ex. Bokningssajten', 'api.allow_post' => 'Får skapa verifikationer', 'api.create_btn' => 'Skapa API-nyckel',
-    'api.name_required' => 'Ange ett namn för nyckeln.', 'api.docs' => 'Så här använder du API:et',
+    'api.name_required' => 'Ange ett namn för nyckeln.', 'api.docs' => 'Så här använder du API:et', 'api.step1' => 'Skapa en nyckel ovan (en per system, t.ex. "Bokningssajt"). Kopiera den, den visas bara en gång.', 'api.step2' => 'Lägg nyckeln i bokningssystemets inställningar, aldrig i kod som körs i webbläsaren.', 'api.step3' => 'När en bokning är betald skickar bokningssystemet ett POST /api/v1/vouchers med bokningsnumret som external_id. Verifikationen syns här direkt.', 'api.step4' => 'Börja med "post": false så skapas utkast du kan granska, byt till true när konteringen ser rätt ut.',
     'api.docs_sub' => 'Skicka JSON med en Bearer-nyckel. Belopp anges i kronor. Konton måste finnas i kontoplanen.',
     'api.docs_notes' => 'Sätt "post": false för att skapa ett utkast som granskas innan bokföring. Ett återförsök med samma source och external_id bokförs aldrig två gånger.',
 

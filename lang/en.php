@@ -160,7 +160,7 @@ $t = [
     'api.read_write' => 'Read and post', 'api.read_only' => 'Read only', 'api.revoke' => 'Revoke', 'api.revoked_badge' => 'Revoked',
     'api.revoked' => 'Key revoked.', 'api.confirm_revoke' => 'Revoke this key? Systems using it will stop working.',
     'api.create' => 'Create key', 'api.name_ph' => 'E.g. Booking site', 'api.allow_post' => 'May create vouchers', 'api.create_btn' => 'Create API key',
-    'api.name_required' => 'Enter a name for the key.', 'api.docs' => 'How to use the API',
+    'api.name_required' => 'Enter a name for the key.', 'api.docs' => 'How to use the API', 'api.step1' => 'Create a key above (one per system, e.g. "Booking site"). Copy it, it is shown only once.', 'api.step2' => 'Store the key in your booking system\'s settings, never in browser code.', 'api.step3' => 'When a booking is paid, the booking system sends one POST /api/v1/vouchers with the booking number as external_id. The verifikat appears here immediately.', 'api.step4' => 'Start with "post": false to get drafts you can check, then switch to true when the accounts look right.',
     'api.docs_sub' => 'Send JSON with a Bearer key. Amounts are in kronor. Accounts must exist in the chart of accounts.',
     'api.docs_notes' => 'Set "post": false to create a draft for review before posting. A retry with the same source and external_id is never booked twice.',
 
