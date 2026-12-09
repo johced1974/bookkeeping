@@ -471,3 +471,9 @@ tr.vat-row td:first-child { box-shadow: inset 3px 0 0 #c4b5fd; }
 .ai-ask input, .ai-ask input:focus { border: 0 !important; box-shadow: none !important; background: transparent !important; padding: 6px 0 !important; }
 .editor-card .ai-ask, .editor-card .ai-note { margin-left: 22px; margin-right: 22px; }
 .editor-card .ai-note { margin-bottom: 18px; }
+
+.sort-link { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.sort-link:hover { color: var(--primary); }
+.sort-link .sort-arrow { font-size: 10px; opacity: .35; }
+.sort-link.on { color: var(--primary); }
+.sort-link.on .sort-arrow { opacity: 1; }

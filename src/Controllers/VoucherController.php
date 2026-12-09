@@ -19,7 +19,12 @@ final class VoucherController extends Controller
     {
         $this->tenant();
         $year = $this->year();
-        $filter = ['status' => in_array($r->input('status'), ['draft', 'posted'], true) ? $r->input('status') : null, 'q' => trim((string) $r->input('q', ''))];
+        $filter = [
+            'status' => in_array($r->input('status'), ['draft', 'posted'], true) ? $r->input('status') : null,
+            'q' => trim((string) $r->input('q', '')),
+            'sort' => in_array($r->input('sort'), ['number', 'date', 'description', 'amount'], true) ? $r->input('sort') : 'number',
+            'dir' => $r->input('dir') === 'desc' ? 'desc' : 'asc',
+        ];
         return $this->view('vouchers/index', ['year' => $year, 'vouchers' => VoucherService::list(Tenant::id(), (int) $year['id'], $filter), 'filter' => $filter]);
     }
 

@@ -396,7 +396,15 @@ final class VoucherService
             $p[] = strtoupper($filter['q']);
             $p[] = ctype_digit($filter['q']) ? (int) $filter['q'] : -1;
         }
-        $sql .= ' GROUP BY v.id ORDER BY v.status = \'draft\' DESC, v.voucher_date DESC, v.series, v.number DESC, v.id DESC';
+        // Drafts (no number yet) always come first; then the chosen sort. Default: verifikat number, ascending.
+        $dir = ($filter['dir'] ?? 'asc') === 'desc' ? 'DESC' : 'ASC';
+        $order = match ($filter['sort'] ?? 'number') {
+            'description' => "v.description $dir, v.series, v.number $dir",
+            'date' => "v.voucher_date $dir, v.series, v.number $dir",
+            'amount' => "total_debit $dir, v.series, v.number $dir",
+            default => "v.series $dir, v.number $dir",
+        };
+        $sql .= " GROUP BY v.id ORDER BY v.status = 'draft' DESC, $order, v.id $dir";
         return Db::all($sql, $p);
     }
 
