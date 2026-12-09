@@ -54,11 +54,11 @@ final class TenantService
      * Create a company with the BAS chart of accounts, voucher series A,
      * a first fiscal year and the given user as owner.
      */
-    public static function create(array $input, ?int $ownerUserId, ?int $firstYear = null): int
+    public static function create(array $input, ?int $ownerUserId, ?int $firstYear = null, ?int $clientId = null): int
     {
         $data = self::validate($input);
-        return Db::transaction(function () use ($data, $ownerUserId, $firstYear) {
-            $id = Db::insert('bookkeeping_tenants', $data);
+        return Db::transaction(function () use ($data, $ownerUserId, $firstYear, $clientId) {
+            $id = Db::insert('bookkeeping_tenants', $data + ['client_id' => $clientId]);
             AccountService::importBas($id);
             Db::insert('bookkeeping_voucher_series', ['tenant_id' => $id, 'code' => 'A', 'name' => 'Verifikationer']);
             if ($ownerUserId) {

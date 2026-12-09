@@ -51,6 +51,13 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item<?= $active('/company/audit') ?>" href="<?= e(url('company/audit')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.audit')) ?></a>
     </nav>
     <?php endif; ?>
+    <?php $myClients = $user ? App\Services\ClientService::forUser((int) $user['id']) : []; ?>
+    <nav class="nav<?= $tenant ? ' nav-admin' : '' ?>">
+      <?php if (!$tenant): ?><a class="nav-item<?= $active('/companies') ?>" href="<?= e(url('companies')) ?>"><i class="ico ico-building"></i><?= e(t('nav.switch_company')) ?></a><?php endif; ?>
+      <?php foreach ($myClients as $mc): ?>
+        <a class="nav-item<?= $path === '/clients/' . $mc['id'] ? ' active' : '' ?>" href="<?= e(url('clients/' . $mc['id'])) ?>"><i class="ico ico-users"></i><?= e($mc['name']) ?></a>
+      <?php endforeach; ?>
+    </nav>
     <?php if ($user && $user['is_super_admin']): ?>
     <nav class="nav nav-admin">
       <a class="nav-item<?= $active('/admin') ?>" href="<?= e(url('admin')) ?>"><i class="ico ico-crown"></i><?= e(t('nav.admin')) ?></a>

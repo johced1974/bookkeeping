@@ -37,9 +37,10 @@ final class Tenant
             return self::$tenant;
         }
         // Fall back to the first company the user belongs to.
-        $first = Db::value('SELECT m.tenant_id FROM bookkeeping_memberships m JOIN bookkeeping_tenants t ON t.id = m.tenant_id WHERE m.user_id = ? AND t.status = \'active\' ORDER BY t.name LIMIT 1', [$user['id']]);
-        if ($first && self::switchTo((int) $first)) {
-            return self::$tenant;
+        foreach (\App\Services\ClientService::accessibleCompanies((int) $user['id']) as $c) {
+            if (self::switchTo((int) $c['id'])) {
+                return self::$tenant;
+            }
         }
         return null;
     }
@@ -55,10 +56,15 @@ final class Tenant
             return false;
         }
         $role = Db::value('SELECT role FROM bookkeeping_memberships WHERE tenant_id = ? AND user_id = ?', [$tenantId, $user['id']]);
+        // Client admins are owners of every company in their client.
+        if ($role !== 'owner' && \App\Services\ClientService::isAdmin((int) $user['id'], $tenant['client_id'] ? (int) $tenant['client_id'] : null)) {
+            $role = 'owner';
+        }
         if (!$role && $user['is_super_admin']) {
             $role = 'owner';
         }
-        if (!$role || ($tenant['status'] !== 'active' && !$user['is_super_admin'])) {
+        $clientActive = !$tenant['client_id'] || Db::value('SELECT status FROM bookkeeping_clients WHERE id = ?', [$tenant['client_id']]) === 'active';
+        if (!$role || (($tenant['status'] !== 'active' || !$clientActive) && !$user['is_super_admin'])) {
             return false;
         }
         self::set($tenant, $role);

@@ -1,7 +1,10 @@
 <?php $title = t('nav.admin'); ?>
 <div class="page-head">
   <div><h1>👑 <?= e(t('admin.title')) ?></h1><p class="muted"><?= e(t('admin.sub')) ?></p></div>
-  <button class="btn btn-primary" data-open="#tenant-dialog"><i class="ico ico-plus"></i><?= e(t('company.new')) ?></button>
+  <div class="actions">
+    <a class="btn btn-ghost" href="<?= e(url('companies/new')) ?>"><i class="ico ico-plus"></i><?= e(t('company.new')) ?></a>
+    <button class="btn btn-primary" data-open="#client-dialog"><i class="ico ico-plus"></i><?= e(t('client.new')) ?></button>
+  </div>
 </div>
 <?php if ($pending): ?>
   <div class="flash flash-warn"><?= e(t('admin.pending_migrations', ['list' => implode(', ', $pending)])) ?>
@@ -16,13 +19,37 @@
 </div>
 
 <section class="card">
+  <div class="card-head"><h2><?= e(t('client.clients')) ?></h2></div>
+  <?php if (!$clients): ?><p class="muted"><?= e(t('client.none_admin')) ?></p><?php else: ?>
+  <table class="table table-hover">
+    <thead><tr><th><?= e(t('client.name')) ?></th><th><?= e(t('client.admins')) ?></th><th class="right"><?= e(t('admin.companies')) ?></th><th><?= e(t('admin.status')) ?></th><th></th></tr></thead>
+    <tbody>
+    <?php foreach ($clients as $c): ?>
+      <tr>
+        <td class="strong"><a class="link" href="<?= e(url('clients/' . $c['id'])) ?>"><?= e($c['name']) ?></a><?php if ($c['contact_email']): ?><div class="muted small"><?= e($c['contact_email']) ?></div><?php endif; ?></td>
+        <td class="small"><?= e($c['admins'] ?? '—') ?></td>
+        <td class="right"><?= (int) $c['companies'] ?></td>
+        <td><span class="badge <?= $c['status'] === 'active' ? 'badge-ok' : 'badge-danger' ?>"><?= e(t('admin.' . $c['status'])) ?></span></td>
+        <td class="right nowrap">
+          <a class="btn btn-ghost btn-sm" href="<?= e(url('companies/new', ['client' => $c['id']])) ?>"><?= e(t('company.new')) ?></a>
+          <form method="post" action="<?= e(url('admin/clients/' . $c['id'] . '/status')) ?>" style="display:inline" data-confirm="<?= e(t('client.confirm_status')) ?>"><?= csrf_field() ?><input type="hidden" name="status" value="<?= $c['status'] === 'active' ? 'suspended' : 'active' ?>"><button class="btn btn-ghost btn-sm <?= $c['status'] === 'active' ? 'btn-danger-text' : '' ?>"><?= e(t($c['status'] === 'active' ? 'admin.suspend' : 'admin.activate')) ?></button></form>
+        </td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table>
+  <?php endif; ?>
+</section>
+
+<section class="card">
   <div class="card-head"><h2><?= e(t('admin.companies')) ?></h2></div>
   <table class="table table-hover">
-    <thead><tr><th><?= e(t('company.name')) ?></th><th><?= e(t('company.org_nr')) ?></th><th class="right"><?= e(t('admin.members')) ?></th><th class="right"><?= e(t('admin.vouchers')) ?></th><th><?= e(t('admin.last_activity')) ?></th><th><?= e(t('admin.status')) ?></th><th></th></tr></thead>
+    <thead><tr><th><?= e(t('company.name')) ?></th><th><?= e(t('client.client')) ?></th><th><?= e(t('company.org_nr')) ?></th><th class="right"><?= e(t('admin.members')) ?></th><th class="right"><?= e(t('admin.vouchers')) ?></th><th><?= e(t('admin.last_activity')) ?></th><th><?= e(t('admin.status')) ?></th><th></th></tr></thead>
     <tbody>
     <?php foreach ($tenants as $tn): ?>
       <tr>
         <td class="strong"><?= e($tn['name']) ?></td>
+        <td class="small"><?= $tn['client_id'] ? '<a class="link" href="' . e(url('clients/' . $tn['client_id'])) . '">' . e($tn['client_name']) . '</a>' : '<span class="muted">—</span>' ?></td>
         <td class="mono"><?= e($tn['org_nr']) ?></td>
         <td class="right"><?= (int) $tn['members'] ?></td>
         <td class="right"><?= (int) $tn['vouchers'] ?></td>
@@ -70,15 +97,14 @@
 </section>
 </div>
 
-<dialog id="tenant-dialog" class="dialog">
-  <form method="post" action="<?= e(url('admin/tenants')) ?>" class="stack">
+<dialog id="client-dialog" class="dialog">
+  <form method="post" action="<?= e(url('admin/clients')) ?>" class="stack">
     <?= csrf_field() ?>
-    <h2><?= e(t('company.new')) ?></h2>
-    <label class="field"><span><?= e(t('company.name')) ?></span><input name="name" required></label>
-    <label class="field"><span><?= e(t('company.org_nr')) ?></span><input name="org_nr" required placeholder="556677-8899"></label>
-    <label class="field"><span><?= e(t('admin.owner_email')) ?></span><input type="email" name="owner_email" placeholder="<?= e(t('admin.owner_email_ph')) ?>"></label>
-    <input type="hidden" name="vat_registered" value="1"><input type="hidden" name="f_skatt" value="1">
-    <label class="field"><span><?= e(t('company.vat_period')) ?></span><select name="vat_period"><?php foreach (['month', 'quarter', 'year'] as $p): ?><option value="<?= $p ?>" <?= $p === 'quarter' ? 'selected' : '' ?>><?= e(t('vat.period_' . $p)) ?></option><?php endforeach; ?></select></label>
-    <div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close><?= e(t('common.cancel')) ?></button><button class="btn btn-primary"><?= e(t('company.create')) ?></button></div>
+    <h2><?= e(t('client.new')) ?></h2>
+    <p class="muted small"><?= e(t('client.new_help')) ?></p>
+    <label class="field"><span><?= e(t('client.name')) ?></span><input name="name" required placeholder="<?= e(t('client.name_ph')) ?>"></label>
+    <label class="field"><span><?= e(t('client.admin_email')) ?></span><input type="email" name="admin_email" required></label>
+    <label class="field"><span><?= e(t('client.contact_email')) ?></span><input type="email" name="contact_email"></label>
+    <div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close><?= e(t('common.cancel')) ?></button><button class="btn btn-primary"><?= e(t('client.create')) ?></button></div>
   </form>
 </dialog>

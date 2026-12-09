@@ -9,6 +9,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\Tenant;
+use App\Services\ClientService;
 use App\Services\TenantService;
 
 final class CompanyController extends Controller
@@ -17,10 +18,12 @@ final class CompanyController extends Controller
     public function list(Request $r): Response
     {
         $user = Auth::require();
-        $companies = $user['is_super_admin']
-            ? Db::all('SELECT t.*, COALESCE(m.role, \'owner\') AS role FROM bookkeeping_tenants t LEFT JOIN bookkeeping_memberships m ON m.tenant_id = t.id AND m.user_id = ? ORDER BY m.role IS NULL, t.name', [$user['id']])
-            : Db::all('SELECT t.*, m.role FROM bookkeeping_memberships m JOIN bookkeeping_tenants t ON t.id = m.tenant_id WHERE m.user_id = ? ORDER BY t.name', [$user['id']]);
-        return $this->view('company/list', ['companies' => $companies]);
+        $companies = ClientService::accessibleCompanies((int) $user['id']);
+        return $this->view('company/list', [
+            'companies' => $companies,
+            'clients' => ClientService::forUser((int) $user['id']),
+            'canCreate' => $this->canCreateCompany($user),
+        ]);
     }
 
     public function switch(Request $r): Response
@@ -32,20 +35,50 @@ final class CompanyController extends Controller
         return $this->redirect('/');
     }
 
+    private function canCreateCompany(array $user): bool
+    {
+        return $user['is_super_admin'] || ClientService::forUser((int) $user['id']) || (bool) \App\Core\App::config('allow_self_signup', false);
+    }
+
+    /** Clients the user may create a company in (super admins: all). */
+    private function creatableClients(array $user): array
+    {
+        return $user['is_super_admin']
+            ? Db::all('SELECT * FROM bookkeeping_clients ORDER BY name')
+            : ClientService::forUser((int) $user['id']);
+    }
+
     public function create(Request $r): Response
     {
-        Auth::require();
-        return $this->view('company/form', ['company' => ['vat_registered' => 1, 'f_skatt' => 1, 'vat_period' => 'quarter', 'fiscal_year_start_month' => 1, 'legal_form' => 'AB', 'accounting_standard' => 'K2', 'accounting_method' => 'invoice', 'country' => 'SE'], 'isNew' => true, 'firstYear' => (int) date('Y')]);
+        $user = Auth::require();
+        if (!$this->canCreateCompany($user)) {
+            throw new HttpException(403);
+        }
+        return $this->view('company/form', ['clients' => $this->creatableClients($user), 'selectedClient' => (int) $r->input('client', 0), 'company' => ['vat_registered' => 1, 'f_skatt' => 1, 'vat_period' => 'quarter', 'fiscal_year_start_month' => 1, 'legal_form' => 'AB', 'accounting_standard' => 'K2', 'accounting_method' => 'invoice', 'country' => 'SE'], 'isNew' => true, 'firstYear' => (int) date('Y')]);
     }
 
     public function store(Request $r): Response
     {
         $user = Auth::require();
-        if (!$user['is_super_admin'] && !\App\Core\App::config('allow_self_signup', true)) {
+        if (!$this->canCreateCompany($user)) {
             throw new HttpException(403);
         }
+        $allowed = array_map(fn ($c) => (int) $c['id'], $this->creatableClients($user));
+        $clientId = (int) $r->input('client_id', 0);
+        if ($clientId && !in_array($clientId, $allowed, true)) {
+            throw new HttpException(403);
+        }
+        if (!$clientId && count($allowed) === 1 && !$user['is_super_admin']) {
+            $clientId = $allowed[0];
+        }
         $firstYear = (int) $r->input('first_year', date('Y'));
-        $id = TenantService::create($r->post, (int) $user['id'], $firstYear >= 2000 && $firstYear <= 2100 ? $firstYear : null);
+        $id = Db::transaction(function () use ($r, $user, $clientId, $firstYear) {
+            // A self-signed-up user without a client gets their own client, named after the first company.
+            if (!$clientId && !$user['is_super_admin']) {
+                $clientId = ClientService::create((string) ($r->post['name'] ?? ''), (string) $user['email'], null, (int) $user['id']);
+            }
+            return TenantService::create($r->post, (int) $user['id'], $firstYear >= 2000 && $firstYear <= 2100 ? $firstYear : null, $clientId ?: null);
+        });
         Tenant::switchTo($id);
         $this->flash('company.created');
         return $this->redirect('/');

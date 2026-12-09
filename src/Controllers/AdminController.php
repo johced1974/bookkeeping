@@ -11,6 +11,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\Tenant;
 use App\Core\ValidationException;
+use App\Services\ClientService;
 use App\Services\TenantService;
 
 /** Super admin: all tenants, all users, platform health. */
@@ -28,11 +29,16 @@ final class AdminController extends Controller
             'attachments_mb' => round((int) Db::value('SELECT COALESCE(SUM(size_bytes),0) FROM bookkeeping_attachments') / 1048576, 1),
             'logins_7d' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_users WHERE last_login_at > UTC_TIMESTAMP() - INTERVAL 7 DAY'),
         ];
+        $clients = Db::all(
+            'SELECT c.*, (SELECT COUNT(*) FROM bookkeeping_tenants t WHERE t.client_id = c.id) AS companies,
+                    (SELECT GROUP_CONCAT(COALESCE(u.email, cu.invited_email) SEPARATOR \', \') FROM bookkeeping_client_users cu LEFT JOIN bookkeeping_users u ON u.id = cu.user_id WHERE cu.client_id = c.id) AS admins
+             FROM bookkeeping_clients c ORDER BY c.name'
+        );
         $tenants = Db::all(
-            'SELECT t.*, (SELECT COUNT(*) FROM bookkeeping_memberships m WHERE m.tenant_id = t.id) AS members,
+            'SELECT t.*, cl.name AS client_name, (SELECT COUNT(*) FROM bookkeeping_memberships m WHERE m.tenant_id = t.id) AS members,
                     (SELECT COUNT(*) FROM bookkeeping_vouchers v WHERE v.tenant_id = t.id AND v.status = \'posted\') AS vouchers,
                     (SELECT MAX(v.updated_at) FROM bookkeeping_vouchers v WHERE v.tenant_id = t.id) AS last_activity
-             FROM bookkeeping_tenants t ORDER BY t.name'
+             FROM bookkeeping_tenants t LEFT JOIN bookkeeping_clients cl ON cl.id = t.client_id ORDER BY cl.name, t.name'
         );
         $users = Db::all(
             'SELECT u.*, (SELECT COUNT(*) FROM bookkeeping_memberships m WHERE m.user_id = u.id) AS companies FROM bookkeeping_users u ORDER BY u.name'
@@ -43,7 +49,7 @@ final class AdminController extends Controller
              ORDER BY l.id DESC LIMIT 30'
         );
         return $this->view('admin/index', [
-            'stats' => $stats, 'tenants' => $tenants, 'users' => $users, 'audit' => $audit,
+            'stats' => $stats, 'clients' => $clients, 'tenants' => $tenants, 'users' => $users, 'audit' => $audit,
             'pending' => Migrator::pending(), 'php' => PHP_VERSION, 'db' => (string) Db::value('SELECT VERSION()'),
             'auth0' => Auth::auth0Enabled(),
         ]);
@@ -60,6 +66,22 @@ final class AdminController extends Controller
             Db::insert('bookkeeping_memberships', ['tenant_id' => $id, 'user_id' => Auth::id(), 'role' => 'owner']);
         }
         $this->flash('company.created');
+        return $this->redirect('admin');
+    }
+
+    public function createClient(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        ClientService::create((string) $r->input('name', ''), (string) $r->input('contact_email', ''), (string) $r->input('admin_email', ''));
+        $this->flash('client.created');
+        return $this->redirect('admin');
+    }
+
+    public function clientStatus(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        ClientService::setStatus($this->intParam($r, 'id'), (string) $r->input('status'));
+        $this->flash('common.saved');
         return $this->redirect('admin');
     }
 

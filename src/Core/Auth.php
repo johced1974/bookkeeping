@@ -121,6 +121,9 @@ final class Auth
                 }
             }
         }
+        if ($email !== '') {
+            \App\Services\ClientService::claimInvites((int) $user['id'], $email);
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_regenerate_id(true);
         }

@@ -29,6 +29,8 @@ return [
     'setup_key' => '',
 
     // These e-mails become super admins on login. The very first user is always super admin.
+    // Let anyone who signs in create their own client + companies (false: only clients you create in /admin)
+    'allow_self_signup' => false,
     'super_admin_emails' => [],
 
     // Where attachments are stored. Keep it outside the web root if the host allows.

@@ -206,4 +206,22 @@ foreach (['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Augus
     $t['month.' . ($i + 1)] = $m;
     $t['month.short.' . ($i + 1)] = substr($m, 0, 3);
 }
+// Clients
+$t += [
+    'client.client' => 'Client', 'client.clients' => 'Clients', 'client.new' => 'New client', 'client.name' => 'Client name',
+    'client.name_ph' => 'e.g. Andersson Holding', 'client.admins' => 'Client admins',
+    'client.admin_email' => 'Admin email', 'client.contact_email' => 'Contact email (optional)',
+    'client.create' => 'Create client', 'client.created' => 'The client was created and the admin has been invited.',
+    'client.new_help' => 'A client is one of your customers. The client admin signs in with their email and can then create one or more companies and invite users.',
+    'client.none_admin' => 'No clients yet. Create a client to get started.',
+    'client.confirm_status' => 'Change the client status? A suspended client cannot access its companies.',
+    'client.name_required' => 'Enter a client name.', 'client.last_admin' => 'The client must have at least one admin.',
+    'client.no_client' => 'No client', 'client.sub' => 'The client\'s companies and admins.',
+    'client.suspended_note' => 'This client is suspended. Its companies are not accessible until it is activated again.',
+    'client.no_companies' => 'No companies yet. Create the first one with the button above.',
+    'client.admins_sub' => 'Admins can create companies and have full access to all of the client\'s companies.',
+    'client.invite_admin' => 'Invite admin (email)',
+    'client.company_users_hint' => 'Want to give someone access to a single company? Open the company and go to Users.',
+    'company.none_no_access' => 'You don\'t have access to any company yet. Ask your admin for an invitation.',
+];
 return $t;

@@ -226,4 +226,22 @@ foreach ($months as $i => $m) {
     $t['month.' . ($i + 1)] = ucfirst($m);
     $t['month.short.' . ($i + 1)] = ucfirst(substr($m, 0, 3));
 }
+// Kunder (klienter)
+$t += [
+    'client.client' => 'Kund', 'client.clients' => 'Kunder', 'client.new' => 'Ny kund', 'client.name' => 'Kundnamn',
+    'client.name_ph' => 't.ex. Andersson Holding', 'client.admins' => 'Kundadministratörer',
+    'client.admin_email' => 'Administratörens e-post', 'client.contact_email' => 'Kontakt-e-post (valfritt)',
+    'client.create' => 'Skapa kund', 'client.created' => 'Kunden har skapats och administratören är inbjuden.',
+    'client.new_help' => 'En kund är en av dina klienter. Kundens administratör loggar in med sin e-post och kan sedan skapa ett eller flera företag och bjuda in användare.',
+    'client.none_admin' => 'Inga kunder ännu. Skapa en kund för att komma igång.',
+    'client.confirm_status' => 'Ändra kundens status? En spärrad kund kommer inte åt sina företag.',
+    'client.name_required' => 'Ange ett kundnamn.', 'client.last_admin' => 'Kunden måste ha minst en administratör.',
+    'client.no_client' => 'Ingen kund', 'client.sub' => 'Kundens företag och administratörer.',
+    'client.suspended_note' => 'Kunden är spärrad. Företagen är inte åtkomliga förrän kunden aktiveras igen.',
+    'client.no_companies' => 'Inga företag ännu. Skapa det första med knappen ovan.',
+    'client.admins_sub' => 'Administratörer kan skapa företag och har full behörighet i alla kundens företag.',
+    'client.invite_admin' => 'Bjud in administratör (e-post)',
+    'client.company_users_hint' => 'Vill du ge någon åtkomst till ett enskilt företag? Öppna företaget och gå till Användare.',
+    'company.none_no_access' => 'Du har inte åtkomst till något företag ännu. Be din administratör om en inbjudan.',
+];
 return $t;

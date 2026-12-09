@@ -13,6 +13,13 @@ $months = range(1, 12);
   <fieldset class="card" <?= $ro ? 'disabled' : '' ?>>
     <h2><?= e(t('company.basics')) ?></h2>
     <div class="row-2">
+      <?php if ($isNew && !empty($clients) && (count($clients) > 1 || App\Core\Auth::isSuperAdmin())): ?>
+      <label class="field span-2"><span><?= e(t('client.client')) ?></span>
+        <select name="client_id">
+          <?php if (App\Core\Auth::isSuperAdmin()): ?><option value="0">— <?= e(t('client.no_client')) ?> —</option><?php endif; ?>
+          <?php foreach ($clients as $cl): ?><option value="<?= (int) $cl['id'] ?>" <?= (int) ($selectedClient ?? 0) === (int) $cl['id'] ? 'selected' : '' ?>><?= e($cl['name']) ?></option><?php endforeach; ?>
+        </select></label>
+      <?php endif; ?>
       <label class="field span-2"><span><?= e(t('company.name')) ?> *</span><input name="name" required value="<?= $f('name') ?>" placeholder="Exempelbolaget AB"></label>
       <label class="field"><span><?= e(t('company.org_nr')) ?> *</span><input name="org_nr" required value="<?= $f('org_nr') ?>" placeholder="556677-8899" pattern="[0-9\- ]{10,13}"></label>
       <label class="field"><span><?= e(t('company.legal_form')) ?></span>

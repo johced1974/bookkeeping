@@ -204,3 +204,26 @@ test('API keys: only hash stored, revoked keys rejected', function () {
     assert_eq(null, App\Services\ApiKeyService::authenticate($k['key']));
     assert_eq(null, App\Services\ApiKeyService::authenticate('bk_' . str_repeat('0', 48)));
 });
+
+test('clients: invited admin sees all client companies, suspension blocks access', function () {
+    $_SESSION = [];
+    Auth::loginWithProfile('auth0|super', 'super@example.com', 'Super');
+    $_SESSION = [];
+    $cid = App\Services\ClientService::create('Andersson Holding', '', 'Admin@Kund.se');
+    $u = Auth::loginWithProfile('auth0|kund', 'admin@kund.se', 'Kund Admin');
+    assert_true(App\Services\ClientService::isAdmin((int) $u['id'], $cid), 'invite claimed');
+    $a = TenantService::create(['name' => 'Bolag A AB', 'org_nr' => '556677-8899'], (int) $u['id'], 2026, $cid);
+    $b = TenantService::create(['name' => 'Bolag B AB', 'org_nr' => '556677-8899'], null, 2026, $cid);
+    $ids = array_map(fn ($r) => (int) $r['id'], App\Services\ClientService::accessibleCompanies((int) $u['id']));
+    sort($ids);
+    assert_eq([$a, $b], $ids);
+    assert_true(App\Core\Tenant::switchTo($b), 'admin can open company without direct membership');
+    assert_eq('owner', App\Core\Tenant::role());
+    assert_throws('client.last_admin', fn () => App\Services\ClientService::removeUser($cid, (int) Db::value('SELECT id FROM bookkeeping_client_users WHERE client_id = ?', [$cid])));
+    App\Services\ClientService::setStatus($cid, 'suspended');
+    App\Core\Tenant::clear();
+    assert_true(!App\Core\Tenant::switchTo($a), 'suspended client blocked');
+    // another user's client is invisible
+    $other = Db::insert('bookkeeping_users', ['auth_subject' => 'x|2', 'email' => 'x@y.se', 'name' => 'X']);
+    assert_eq([], App\Services\ClientService::accessibleCompanies($other));
+});
