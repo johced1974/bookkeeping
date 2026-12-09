@@ -44,7 +44,8 @@ test('org nr validation', function () {
 
 test('company gets BAS accounts, series and first year', function () {
     $t = make_company();
-    assert_true((int) Db::value('SELECT COUNT(*) FROM bookkeeping_accounts WHERE tenant_id = ?', [$t]) > 150, 'BAS imported');
+    assert_true((int) Db::value('SELECT COUNT(*) FROM bookkeeping_accounts WHERE tenant_id = ?', [$t]) > 300, 'BAS imported');
+    assert_eq('05', Db::value('SELECT vat_box FROM bookkeeping_accounts WHERE tenant_id = ? AND number = 3041', [$t]));
     $y = FiscalYearService::current($t);
     assert_eq('2026-01-01', $y['start_date']);
     assert_eq('2026-12-31', $y['end_date']);

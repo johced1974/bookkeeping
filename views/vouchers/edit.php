@@ -20,7 +20,7 @@ $state = [
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
-foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint'] as $k) {
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
 ?>
@@ -126,6 +126,23 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
     </aside>
   </div>
 </div>
+<?php if (!$readonly): ?>
+<dialog id="account-dialog" class="dialog">
+  <form method="dialog" class="stack" data-account-form>
+    <h2><?= e(t('editor.create_account_title')) ?></h2>
+    <div class="row-2">
+      <label class="field"><span><?= e(t('editor.account_number')) ?></span><input name="number" inputmode="numeric" pattern="[1-9][0-9]{3}" required></label>
+      <label class="field"><span><?= e(t('editor.vat_box')) ?></span>
+        <select name="vat_box"><option value=""><?= e(t('editor.vat_box_none')) ?></option>
+          <?php foreach (App\Services\AccountService::VAT_BOXES as $b): ?><option value="<?= $b ?>"><?= $b ?> – <?= e(mb_strimwidth(t('vat.box_' . $b), 0, 60, '…')) ?></option><?php endforeach; ?>
+        </select></label>
+    </div>
+    <label class="field"><span><?= e(t('editor.account_name')) ?></span><input name="name" required maxlength="191" autocomplete="off"></label>
+    <div class="editor-errors" data-account-error></div>
+    <div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close><?= e(t('editor.cancel')) ?></button><button class="btn btn-primary" value="create"><?= e(t('editor.create')) ?></button></div>
+  </form>
+</dialog>
+<?php endif; ?>
 <script type="application/json" id="voucher-state"><?= json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="voucher-accounts"><?= json_encode($accounts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="voucher-i18n"><?= json_encode($jsI18n, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

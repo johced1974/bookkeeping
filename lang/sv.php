@@ -253,4 +253,9 @@ $t += [
     'company.test_deleted' => 'Testföretaget är raderat.', 'company.delete_only_test' => 'Endast testföretag kan raderas.',
     'audit.action.test_deleted' => 'Testföretag raderat',
 ];
+$t += [
+    'editor.create_account' => 'Skapa konto', 'editor.create_account_title' => 'Nytt konto i kontoplanen', 'editor.account_number' => 'Kontonummer',
+    'editor.account_name' => 'Kontonamn', 'editor.vat_box' => 'Momsruta', 'editor.vat_box_none' => '— Ingen —', 'editor.create' => 'Skapa konto', 'editor.cancel' => 'Avbryt',
+    'accounts.already_exists' => 'Konto {number} finns redan.',
+];
 return $t;

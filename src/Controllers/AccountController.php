@@ -31,6 +31,21 @@ final class AccountController extends Controller
         return $this->redirect('accounts', ['q' => (string) ($r->post['number'] ?? '')]);
     }
 
+    /** JSON: create an account inline from the voucher editor. Existing accounts are never overwritten here. */
+    public function apiCreate(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $tid = Tenant::id();
+        $number = (int) ($r->post['number'] ?? 0);
+        if (\App\Core\Db::value('SELECT 1 FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tid, $number])) {
+            throw new \App\Core\ValidationException('accounts.already_exists', ['number' => $number]);
+        }
+        AccountService::save($tid, ['number' => $number, 'name_sv' => $r->post['name'] ?? '', 'name_en' => '', 'vat_box' => $r->post['vat_box'] ?? '', 'is_active' => 1]);
+        $a = \App\Core\Db::one('SELECT * FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tid, $number]);
+        return Response::json(['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box']]);
+    }
+
     public function importBas(Request $r): Response
     {
         $this->tenant();

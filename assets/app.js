@@ -136,8 +136,48 @@
     if (a) {
       el.textContent = a.name;
       if (a.vat) { const b = document.createElement('span'); b.className = 'badge badge-blue small vat'; b.textContent = 'R' + a.vat; el.appendChild(b); }
-    } else if (v) el.textContent = L.unknown_account;
+    } else if (v) {
+      el.textContent = L.unknown_account;
+      if (!ro && /^[1-9]\d{3}$/.test(v)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'create-acc'; b.tabIndex = -1;
+        b.textContent = '+ ' + L.create_account;
+        b.addEventListener('mousedown', (e) => e.preventDefault());
+        b.addEventListener('click', () => openAccountDialog(v));
+        el.appendChild(b);
+      }
+    }
   }
+
+  // Create a missing account inline, then refresh every row that uses it.
+  function openAccountDialog(number) {
+    const dlg = document.getElementById('account-dialog');
+    if (!dlg) return;
+    const f = dlg.querySelector('[data-account-form]');
+    f.number.value = number; f.name.value = '';
+    dlg.querySelector('[data-account-error]').textContent = '';
+    // Suggest the VAT box of the nearest existing account in the same group (e.g. 3041 -> 3001).
+    const near = accounts.filter((a) => String(a.n).slice(0, 2) === number.slice(0, 2) && a.vat)
+      .sort((x, y) => Math.abs(x.n - number) - Math.abs(y.n - number))[0];
+    f.vat_box.value = near ? near.vat : '';
+    dlg.showModal();
+    setTimeout(() => f.name.focus(), 30);
+  }
+  document.querySelector('[data-account-form]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, dlg = f.closest('dialog'), errBox = dlg.querySelector('[data-account-error]');
+    try {
+      const a = await api('/api/accounts', { number: f.number.value.trim(), name: f.name.value.trim(), vat_box: f.vat_box.value });
+      accounts.push(a); accounts.sort((x, y) => x.n - y.n);
+      accMap.set(String(a.n), a);
+      tbody.querySelectorAll('tr.row').forEach(showName);
+      dlg.close();
+      dirty = true; save();
+    } catch (err) {
+      errBox.textContent = '';
+      const s = document.createElement('span'); s.className = 'err'; s.textContent = err.message; errBox.appendChild(s);
+    }
+  });
 
   function rows() {
     return $$('tr.row', tbody).map((tr) => ({

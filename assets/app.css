@@ -438,3 +438,9 @@ details summary { cursor: pointer; color: var(--primary); font-weight: 600; font
 .danger-zone h2 { color: var(--red); }
 .btn-danger { color: #fff; background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #dc2626; box-shadow: 0 6px 16px rgba(220,38,38,.28); }
 .btn-danger:hover { filter: brightness(1.05); }
+
+.acc-name .create-acc { margin-left: 8px; padding: 2px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 999px; color: var(--primary); border: 1px solid rgba(99,102,241,.35); background: linear-gradient(135deg, #eef2ff, #f5f3ff); box-shadow: 0 2px 6px rgba(99,102,241,.15); }
+.acc-name .create-acc:hover { color: #fff; background: linear-gradient(135deg, #6366f1, #8b5cf6); }
+#account-dialog { width: min(560px, 92vw); }
+#account-dialog .field { min-width: 0; }
+#account-dialog select { width: 100%; max-width: 100%; text-overflow: ellipsis; }

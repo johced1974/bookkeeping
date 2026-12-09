@@ -233,4 +233,9 @@ $t += [
     'company.test_deleted' => 'The test company has been deleted.', 'company.delete_only_test' => 'Only test companies can be deleted.',
     'audit.action.test_deleted' => 'Test company deleted',
 ];
+$t += [
+    'editor.create_account' => 'Create account', 'editor.create_account_title' => 'New account in the chart of accounts', 'editor.account_number' => 'Account number',
+    'editor.account_name' => 'Account name', 'editor.vat_box' => 'VAT box', 'editor.vat_box_none' => '— None —', 'editor.create' => 'Create account', 'editor.cancel' => 'Cancel',
+    'accounts.already_exists' => 'Account {number} already exists.',
+];
 return $t;

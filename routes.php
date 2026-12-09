@@ -54,6 +54,7 @@ $r->post('/years/{id}/opening', [Y::class, 'saveOpening']);
 $r->get('/accounts', [Acc::class, 'index']);
 $r->post('/accounts', [Acc::class, 'save']);
 $r->post('/accounts/import-bas', [Acc::class, 'importBas']);
+$r->post('/api/accounts', [Acc::class, 'apiCreate']);
 
 $r->get('/vouchers', [V::class, 'index']);
 $r->get('/vouchers/new', [V::class, 'create']);
