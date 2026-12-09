@@ -224,4 +224,13 @@ $t += [
     'client.company_users_hint' => 'Want to give someone access to a single company? Open the company and go to Users.',
     'company.none_no_access' => 'You don\'t have access to any company yet. Ask your admin for an invitation.',
 ];
+$t += [
+    'company.is_test' => 'Test company', 'company.is_test_help' => 'For trying the system. No org. number needed, and the company can be deleted completely when you are done.',
+    'company.is_test_off_help' => 'Untick when this should become a real company. This cannot be changed back.',
+    'company.test_banner' => 'This is a test company. Everything here can be deleted.',
+    'company.delete_test' => 'Delete test company', 'company.delete_test_help' => 'Permanently deletes the company and all its vouchers, attachments and reports.',
+    'company.delete_type_name' => 'Type the company name ({name}) to confirm', 'company.delete_confirm_mismatch' => 'The name did not match. Nothing was deleted.',
+    'company.test_deleted' => 'The test company has been deleted.', 'company.delete_only_test' => 'Only test companies can be deleted.',
+    'audit.action.test_deleted' => 'Test company deleted',
+];
 return $t;

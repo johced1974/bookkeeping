@@ -100,6 +100,21 @@ final class CompanyController extends Controller
         return $this->redirect('company');
     }
 
+    public function deleteTest(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireOwner();
+        $id = Tenant::id();
+        if (trim((string) $r->input('confirm_name', '')) !== Tenant::current()['name']) {
+            $this->flash('company.delete_confirm_mismatch', [], 'error');
+            return $this->redirect('company');
+        }
+        TenantService::deleteTest($id);
+        Tenant::clear();
+        $this->flash('company.test_deleted');
+        return $this->redirect('companies');
+    }
+
     public function members(Request $r): Response
     {
         $this->tenant();

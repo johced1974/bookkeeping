@@ -13,7 +13,7 @@
       <form method="post" action="<?= e(url('companies/switch')) ?>" class="company-card">
         <?= csrf_field() ?><input type="hidden" name="tenant_id" value="<?= (int) $c['id'] ?>">
         <button><span class="avatar avatar-co avatar-lg"><?= e(mb_strtoupper(mb_substr($c['name'], 0, 1))) ?></span>
-          <span class="company-card-body"><strong><?= e($c['name']) ?></strong><small><?= e($c['org_nr']) ?></small></span></button>
+          <span class="company-card-body"><strong><?= e($c['name']) ?><?php if (!empty($c['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></strong><small><?= e($c['org_nr']) ?></small></span></button>
       </form>
     <?php endforeach; ?>
     </div>

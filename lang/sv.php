@@ -244,4 +244,13 @@ $t += [
     'client.company_users_hint' => 'Vill du ge någon åtkomst till ett enskilt företag? Öppna företaget och gå till Användare.',
     'company.none_no_access' => 'Du har inte åtkomst till något företag ännu. Be din administratör om en inbjudan.',
 ];
+$t += [
+    'company.is_test' => 'Testföretag', 'company.is_test_help' => 'För att prova systemet. Organisationsnummer behövs inte, och företaget kan raderas helt när du är klar.',
+    'company.is_test_off_help' => 'Bocka ur när företaget ska bli ett riktigt företag. Det går inte att ändra tillbaka.',
+    'company.test_banner' => 'Det här är ett testföretag. Allt du gör här kan raderas.',
+    'company.delete_test' => 'Radera testföretaget', 'company.delete_test_help' => 'Raderar företaget och alla verifikationer, bilagor och rapporter permanent.',
+    'company.delete_type_name' => 'Skriv företagets namn ({name}) för att bekräfta', 'company.delete_confirm_mismatch' => 'Namnet stämde inte. Inget raderades.',
+    'company.test_deleted' => 'Testföretaget är raderat.', 'company.delete_only_test' => 'Endast testföretag kan raderas.',
+    'audit.action.test_deleted' => 'Testföretag raderat',
+];
 return $t;

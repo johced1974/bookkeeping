@@ -20,8 +20,11 @@ $months = range(1, 12);
           <?php foreach ($clients as $cl): ?><option value="<?= (int) $cl['id'] ?>" <?= (int) ($selectedClient ?? 0) === (int) $cl['id'] ? 'selected' : '' ?>><?= e($cl['name']) ?></option><?php endforeach; ?>
         </select></label>
       <?php endif; ?>
+      <?php if ($isNew || !empty($c['is_test'])): ?>
+      <label class="check span-2 test-toggle"><input type="checkbox" name="is_test" value="1" <?= !empty($c['is_test']) ? 'checked' : '' ?> data-test-toggle><span><strong><?= e(t('company.is_test')) ?></strong><small class="muted"><?= e(t($isNew ? 'company.is_test_help' : 'company.is_test_off_help')) ?></small></span></label>
+      <?php endif; ?>
       <label class="field span-2"><span><?= e(t('company.name')) ?> *</span><input name="name" required value="<?= $f('name') ?>" placeholder="Exempelbolaget AB"></label>
-      <label class="field"><span><?= e(t('company.org_nr')) ?> *</span><input name="org_nr" required value="<?= $f('org_nr') ?>" placeholder="556677-8899" pattern="[0-9\- ]{10,13}"></label>
+      <label class="field"><span><?= e(t('company.org_nr')) ?> <span data-org-star><?= !empty($c['is_test']) ? '' : '*' ?></span></span><input name="org_nr" <?= !empty($c['is_test']) ? '' : 'required' ?> data-org-input value="<?= $f('org_nr') ?>" placeholder="556677-8899" pattern="[0-9\- ]{10,13}"></label>
       <label class="field"><span><?= e(t('company.legal_form')) ?></span>
         <select name="legal_form"><?php foreach (App\Services\TenantService::LEGAL_FORMS as $lf): ?><option value="<?= $lf ?>" <?= ($c['legal_form'] ?? '') === $lf ? 'selected' : '' ?>><?= e(t('legal.' . $lf)) ?></option><?php endforeach; ?></select></label>
       <label class="field"><span><?= e(t('company.sni')) ?></span><input name="sni_code" value="<?= $f('sni_code') ?>" placeholder="62010"></label>
@@ -73,3 +76,23 @@ $months = range(1, 12);
   <div class="form-actions"><button class="btn btn-primary btn-lg"><?= e($isNew ? t('company.create') : t('common.save')) ?></button></div>
   <?php endif; ?>
 </form>
+<?php if (!$isNew && !empty($c['is_test']) && App\Core\Tenant::isOwner()): ?>
+<form method="post" action="<?= e(url('company/delete-test')) ?>" class="card danger-zone" style="margin-top:24px">
+  <?= csrf_field() ?>
+  <h2><?= e(t('company.delete_test')) ?></h2>
+  <p class="muted"><?= e(t('company.delete_test_help')) ?></p>
+  <div class="row-2" style="align-items:end">
+    <label class="field"><span><?= e(t('company.delete_type_name', ['name' => $c['name']])) ?></span><input name="confirm_name" required autocomplete="off"></label>
+    <div><button class="btn btn-danger"><?= e(t('company.delete_test')) ?></button></div>
+  </div>
+</form>
+<?php endif; ?>
+<script>
+document.querySelectorAll('[data-test-toggle]').forEach(function (cb) {
+  cb.addEventListener('change', function () {
+    var o = document.querySelector('[data-org-input]'), s = document.querySelector('[data-org-star]');
+    if (o) o.required = !cb.checked;
+    if (s) s.textContent = cb.checked ? '' : '*';
+  });
+});
+</script>

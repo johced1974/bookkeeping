@@ -22,7 +22,7 @@ foreach ($companies as $c) { $groups[$c['client_name'] ?? ''][] = $c; } ?>
       <input type="hidden" name="tenant_id" value="<?= (int) $c['id'] ?>">
       <button>
         <span class="avatar avatar-co avatar-lg"><?= e(mb_strtoupper(mb_substr($c['name'], 0, 1))) ?></span>
-        <span class="company-card-body"><strong><?= e($c['name']) ?></strong><small><?= e($c['org_nr']) ?></small></span>
+        <span class="company-card-body"><strong><?= e($c['name']) ?><?php if (!empty($c['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></strong><small><?= e($c['org_nr']) ?></small></span>
         <span class="badge"><?= e(t('role.' . $c['role'])) ?></span>
         <?php if ($c['status'] !== 'active' || ($c['client_status'] ?? 'active') !== 'active'): ?><span class="badge badge-danger"><?= e(t('admin.suspended')) ?></span><?php endif; ?>
       </button>

@@ -22,16 +22,17 @@ final class TenantService
         if (($d['name'] ?? '') === '') {
             throw new ValidationException('error.company_name');
         }
+        $d['is_test'] = empty($in['is_test']) ? 0 : 1;
         $org = OrgNr::normalize((string) $d['org_nr']);
-        if (!$org) {
+        if (!$org && !($d['is_test'] && trim((string) $d['org_nr']) === '')) {
             throw new ValidationException('error.org_nr');
         }
-        $d['org_nr'] = $org;
+        $d['org_nr'] = $org ?: '';
         $d['legal_form'] = in_array($d['legal_form'], self::LEGAL_FORMS, true) ? $d['legal_form'] : 'AB';
         $d['f_skatt'] = empty($in['f_skatt']) ? 0 : 1;
         $d['vat_registered'] = empty($in['vat_registered']) ? 0 : 1;
         $d['vat_number'] = strtoupper(preg_replace('/\s/', '', (string) $d['vat_number']));
-        if ($d['vat_number'] === '' && $d['vat_registered']) {
+        if ($d['vat_number'] === '' && $d['vat_registered'] && $org) {
             $d['vat_number'] = OrgNr::vatNumber($org);
         }
         $d['vat_period'] = in_array($d['vat_period'], ['month', 'quarter', 'year'], true) ? $d['vat_period'] : 'quarter';
@@ -80,8 +81,35 @@ final class TenantService
     {
         $before = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
         $data = self::validate($input);
+        // A real company can never be turned into a test company (test companies can be deleted).
+        if (!(int) $before['is_test']) {
+            $data['is_test'] = 0;
+        }
         Db::update('bookkeeping_tenants', $data, ['id' => $tenantId]);
         Audit::log($tenantId, 'tenant', $tenantId, 'updated', $before, $data);
+    }
+
+    /** Permanently delete a test company with all its data and attachment files. Real companies are refused. */
+    public static function deleteTest(int $tenantId): void
+    {
+        $t = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        if (!$t || !(int) $t['is_test']) {
+            throw new ValidationException('company.delete_only_test');
+        }
+        $files = Db::all('SELECT DISTINCT storage_path FROM bookkeeping_attachments WHERE tenant_id = ?', [$tenantId]);
+        Db::transaction(function () use ($tenantId, $t) {
+            Db::run('DELETE FROM bookkeeping_vouchers WHERE tenant_id = ?', [$tenantId]);
+            Db::run('DELETE FROM bookkeeping_opening_balances WHERE tenant_id = ?', [$tenantId]);
+            Db::run('UPDATE bookkeeping_users SET last_tenant_id = NULL WHERE last_tenant_id = ?', [$tenantId]);
+            Db::run('DELETE FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+            Db::run('DELETE FROM bookkeeping_audit_log WHERE tenant_id = ?', [$tenantId]);
+            Audit::log(null, 'tenant', $tenantId, 'test_deleted', ['name' => $t['name'], 'client_id' => $t['client_id']], null);
+        });
+        foreach ($files as $f) {
+            if (!Db::value('SELECT COUNT(*) FROM bookkeeping_attachments WHERE storage_path = ?', [$f['storage_path']])) {
+                @unlink(AttachmentService::dir() . '/' . $f['storage_path']);
+            }
+        }
     }
 
     public static function members(int $tenantId): array

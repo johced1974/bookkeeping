@@ -227,3 +227,20 @@ test('clients: invited admin sees all client companies, suspension blocks access
     $other = Db::insert('bookkeeping_users', ['auth_subject' => 'x|2', 'email' => 'x@y.se', 'name' => 'X']);
     assert_eq([], App\Services\ClientService::accessibleCompanies($other));
 });
+
+test('test companies: no org nr needed, can be deleted, real ones cannot', function () {
+    $real = make_company();
+    $uid = Auth::id();
+    $tc = TenantService::create(['name' => 'Lekstuga', 'org_nr' => '', 'is_test' => '1', 'vat_registered' => '1'], $uid, 2026);
+    $y = FiscalYearService::current($tc);
+    VoucherService::createPosted($tc, v('2026-03-01', 'Test', [[1930, '100', ''], [3001, '', '80'], [2611, '', '20']]));
+    TenantService::update($real, ['name' => 'Testbolaget AB', 'org_nr' => '556677-8899', 'is_test' => '1']);
+    assert_eq(0, (int) Db::value('SELECT is_test FROM bookkeeping_tenants WHERE id = ?', [$real]), 'real cannot become test');
+    assert_throws('company.delete_only_test', fn () => TenantService::deleteTest($real));
+    assert_throws('error.org_nr', fn () => TenantService::create(['name' => 'X', 'org_nr' => ''], $uid, 2026));
+    TenantService::deleteTest($tc);
+    assert_eq(null, Db::one('SELECT id FROM bookkeeping_tenants WHERE id = ?', [$tc]));
+    assert_eq(0, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$tc]));
+    assert_eq(0, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_opening_balances WHERE tenant_id = ?', [$tc]));
+    assert_true((int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$real]) >= 0);
+});

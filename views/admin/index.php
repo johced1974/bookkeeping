@@ -48,7 +48,7 @@
     <tbody>
     <?php foreach ($tenants as $tn): ?>
       <tr>
-        <td class="strong"><?= e($tn['name']) ?></td>
+        <td class="strong"><?= e($tn['name']) ?><?php if (!empty($tn['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></td>
         <td class="small"><?= $tn['client_id'] ? '<a class="link" href="' . e(url('clients/' . $tn['client_id'])) . '">' . e($tn['client_name']) . '</a>' : '<span class="muted">—</span>' ?></td>
         <td class="mono"><?= e($tn['org_nr']) ?></td>
         <td class="right"><?= (int) $tn['members'] ?></td>

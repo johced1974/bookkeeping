@@ -35,6 +35,7 @@ $r->post('/clients/{id}/invite', [Cl::class, 'invite']);
 $r->post('/clients/{id}/users/{uid}/remove', [Cl::class, 'removeUser']);
 $r->get('/company', [Co::class, 'edit']);
 $r->post('/company', [Co::class, 'update']);
+$r->post('/company/delete-test', [Co::class, 'deleteTest']);
 $r->get('/company/members', [Co::class, 'members']);
 $r->post('/company/members', [Co::class, 'invite']);
 $r->post('/company/members/{id}/role', [Co::class, 'role']);

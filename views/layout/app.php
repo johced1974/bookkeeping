@@ -78,7 +78,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
         <?php if ($tenant): ?>
         <a class="company-chip" href="<?= e(url('companies')) ?>" title="<?= e(t('nav.switch_company')) ?>">
           <span class="avatar avatar-co"><?= e(mb_strtoupper(mb_substr($tenant['name'], 0, 1))) ?></span>
-          <span><strong><?= e($tenant['name']) ?></strong><small><?= e($tenant['org_nr']) ?> · <?= e(t('role.' . Tenant::role())) ?></small></span>
+          <span><strong><?= e($tenant['name']) ?><?php if (!empty($tenant['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></strong><small><?= $tenant['org_nr'] !== '' ? e($tenant['org_nr']) . ' · ' : '' ?><?= e(t('role.' . Tenant::role())) ?></small></span>
           <i class="ico ico-chevron"></i>
         </a>
         <?php if ($years): ?>
@@ -106,6 +106,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       </div>
     </header>
     <main class="content">
+      <?php if (Tenant::has() && !empty(Tenant::current()['is_test'])): ?><div class="test-banner"><span class="badge badge-test">TEST</span> <?= e(t('company.test_banner')) ?></div><?php endif; ?>
       <?php foreach (Flash::pull() as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?><button class="flash-x" onclick="this.parentNode.remove()">×</button></div>
       <?php endforeach; ?>
