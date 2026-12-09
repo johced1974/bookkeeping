@@ -191,6 +191,7 @@ $t = [
     'tour.api_create.t' => 'Skapa API-nyckel', 'tour.api_create.d' => 'En nyckel per system, t.ex. din bokningssajt.', 'tour.api_steps.t' => 'Så fungerar det',
     'tour.api_steps.d' => 'Följ stegen och exemplet för att skicka in verifikationer automatiskt.', 'tour.years.t' => 'Räkenskapsår', 'tour.years.d' => 'Skapa nästa år, ange ingående balanser, lås perioder och stäng året.',
     'tour.members.t' => 'Bjud in', 'tour.members.d' => 'Ge revisorn eller en kollega åtkomst som ägare, bokförare eller läsbehörig.',
+    'sie.details' => 'Detaljerad vy', 'sie.details_sub' => 'Fel, det som hoppas över och alla verifikationer', 'sie.d_errors' => 'Fel', 'sie.d_skipped' => 'Verifikationer som hoppas över (0 kr)', 'sie.d_zero_rows' => 'Rader som inte tas med (0 kr)', 'sie.d_zero_rows_sub' => 'Raderna är på 0 kr. Resten av verifikationen importeras som vanligt.', 'sie.d_none' => 'Inga.', 'sie.d_vouchers' => 'Verifikationer som importeras', 'sie.d_series' => '{count} verifikationer', 'sie.d_rows' => 'Rader', 'sie.d_show' => 'Visa lista', 'sie.d_sum' => 'Summa', 'sie.d_new_accounts' => 'Nya konton för företaget',
     'sie.import' => 'Importera SIE4', 'sie.import_desc' => 'Läser in ett räkenskapsår (#RAR 0) från t.ex. Fortnox eller Visma. Året måste sakna verifikationer.',
     'sie.import_btn' => 'Importera', 'sie.owner_only' => 'Endast ägare kan importera.', 'sie.confirm_import' => 'Importera filen till detta företag?',
 

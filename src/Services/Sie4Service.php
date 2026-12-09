@@ -239,13 +239,21 @@ final class Sie4Service
 
         $plan = $skipped = $bySeries = $seen = [];
         $droppedRows = 0;
+        $droppedList = [];
         $debitTotal = 0;
         $movements = [];
         foreach ($sie['vouchers'] as $v) {
             $series = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9]/', '', $v['series']) ?: 'A', 0, 5));
             $label = $series . ($v['number'] ?? '?');
             $rows = array_values(array_filter($v['rows'], fn ($r) => $r['amount'] !== 0));
-            $droppedRows += count($v['rows']) - count($rows);
+            if ($rows) {
+                $droppedRows += count($v['rows']) - count($rows);
+                foreach ($v['rows'] as $r) {
+                    if ($r['amount'] === 0) {
+                        $droppedList[] = ['label' => $label, 'date' => $v['date'], 'account' => $r['account'], 'name' => $sie['accounts'][$r['account']] ?? '', 'description' => $v['description']];
+                    }
+                }
+            }
             if (!$rows) {
                 $skipped[] = ['label' => $label, 'date' => $v['date'], 'description' => $v['description']];
                 continue;
@@ -314,9 +322,9 @@ final class Sie4Service
         return [
             'company' => ['name' => $sie['name'], 'orgnr' => $sie['orgnr'], 'program' => $sie['program']],
             'year' => ['start' => $start, 'end' => $end, 'exists' => (bool) $year],
-            'accounts' => ['in_file' => count($fileAccounts), 'new' => count($newAccounts)],
+            'accounts' => ['in_file' => count($fileAccounts), 'new' => count($newAccounts), 'new_list' => $newAccounts],
             'ib' => ['count' => count($ib), 'assets' => array_sum(array_filter($ib, fn ($v, $k) => $k < 2000, ARRAY_FILTER_USE_BOTH))],
-            'vouchers' => ['in_file' => count($sie['vouchers']), 'import' => count($plan), 'skipped' => $skipped, 'by_series' => $bySeries, 'debit_total' => $debitTotal],
+            'vouchers' => ['in_file' => count($sie['vouchers']), 'import' => count($plan), 'skipped' => $skipped, 'dropped_rows' => $droppedList, 'by_series' => $bySeries, 'debit_total' => $debitTotal],
             'ub' => ['checked' => count(array_filter(array_keys($sie['ub']), fn ($a) => $a < 3000)), 'mismatch' => $ubMismatch],
             'result' => $result,
             'warnings' => $warnings,

@@ -45,15 +45,67 @@ $v = $a['vouchers'];
   </section>
 </div>
 
-<?php if ($v['skipped']): ?>
-<section class="card">
-  <h2><?= e(t('sie.skipped_title')) ?></h2>
+<details class="card sie-details"<?= $a['errors'] ? ' open' : '' ?>>
+  <summary><span><?= e(t('sie.details')) ?></span><small class="muted"><?= e(t('sie.details_sub')) ?></small></summary>
+
+  <?php if ($a['errors']): ?>
+  <h3 class="sie-h err">⛔ <?= e(t('sie.d_errors')) ?> <span class="badge badge-danger"><?= count($a['errors']) ?></span></h3>
+  <ul class="sie-list"><?php foreach ($a['errors'] as $m): ?><li><?= e($tr($m)) ?></li><?php endforeach; ?></ul>
+  <?php endif; ?>
+
+  <h3 class="sie-h"><?= e(t('sie.d_skipped')) ?> <span class="badge"><?= count($v['skipped']) ?></span></h3>
+  <?php if ($v['skipped']): ?>
   <p class="muted small"><?= e(t('sie.skipped_sub')) ?></p>
-  <table class="table table-compact"><tbody>
+  <table class="table table-compact"><thead><tr><th><?= e(t('vouchers.number')) ?></th><th><?= e(t('common.date')) ?></th><th><?= e(t('common.description')) ?></th></tr></thead><tbody>
   <?php foreach ($v['skipped'] as $s): ?><tr><td class="mono"><?= e($s['label']) ?></td><td class="nowrap"><?= e($s['date']) ?></td><td><?= e($s['description']) ?></td></tr><?php endforeach; ?>
   </tbody></table>
-</section>
-<?php endif; ?>
+  <?php else: ?><p class="muted small"><?= e(t('sie.d_none')) ?></p><?php endif; ?>
+
+  <h3 class="sie-h"><?= e(t('sie.d_zero_rows')) ?> <span class="badge"><?= count($v['dropped_rows']) ?></span></h3>
+  <?php if ($v['dropped_rows']): ?>
+  <p class="muted small"><?= e(t('sie.d_zero_rows_sub')) ?></p>
+  <table class="table table-compact"><thead><tr><th><?= e(t('vouchers.number')) ?></th><th><?= e(t('common.date')) ?></th><th><?= e(t('vouchers.account')) ?></th><th><?= e(t('common.description')) ?></th></tr></thead><tbody>
+  <?php foreach ($v['dropped_rows'] as $d): ?><tr><td class="mono"><?= e($d['label']) ?></td><td class="nowrap"><?= e($d['date']) ?></td><td><span class="mono"><?= (int) $d['account'] ?></span> <span class="muted small"><?= e($d['name']) ?></span></td><td><?= e($d['description']) ?></td></tr><?php endforeach; ?>
+  </tbody></table>
+  <?php else: ?><p class="muted small"><?= e(t('sie.d_none')) ?></p><?php endif; ?>
+
+  <?php if ($a['ub']['mismatch']): ?>
+  <h3 class="sie-h"><?= e(t('sie.ub_check')) ?></h3>
+  <p class="small"><?= e(t('sie.w_ub_mismatch', ['list' => implode(', ', $a['ub']['mismatch'])])) ?></p>
+  <?php endif; ?>
+
+  <h3 class="sie-h"><?= e(t('sie.d_vouchers')) ?> <span class="badge"><?= (int) $v['import'] ?></span></h3>
+  <?php $bySeries = []; foreach ($a['_plan'] as $p) { $bySeries[$p['series']][] = $p; } ksort($bySeries); ?>
+  <?php foreach ($bySeries as $code => $list): ?>
+  <details class="sie-sub">
+    <summary><span class="badge"><?= e($code) ?></span> <?= e(t('sie.d_series', ['count' => count($list)])) ?></summary>
+    <table class="table table-compact"><thead><tr><th><?= e(t('vouchers.number')) ?></th><th><?= e(t('common.date')) ?></th><th><?= e(t('common.description')) ?></th><th class="right"><?= e(t('common.amount')) ?></th><th class="right"><?= e(t('sie.d_rows')) ?></th></tr></thead><tbody>
+    <?php foreach ($list as $p): $amt = array_sum(array_filter(array_column($p['rows'], 'amount'), fn ($x) => $x > 0)); ?>
+      <tr><td class="mono"><?= e($code . ($p['number'] ?? '')) ?></td><td class="nowrap"><?= e($p['date']) ?></td><td><?= e($p['description']) ?></td><td class="right mono"><?= e(Money::format($amt)) ?></td><td class="right muted"><?= count($p['rows']) ?></td></tr>
+    <?php endforeach; ?>
+    </tbody></table>
+  </details>
+  <?php endforeach; ?>
+
+  <h3 class="sie-h"><?= e(t('sie.opening_balances')) ?> <span class="badge"><?= count($a['_ib']) ?></span></h3>
+  <?php if ($a['_ib']): ?>
+  <details class="sie-sub"><summary><?= e(t('sie.d_show')) ?></summary>
+    <table class="table table-compact"><tbody>
+    <?php foreach ($a['_ib'] as $acc => $amt): ?><tr><td class="mono"><?= (int) $acc ?></td><td><?= e($a['_sie']['accounts'][$acc] ?? '') ?></td><td class="right mono"><?= e(Money::format($amt)) ?></td></tr><?php endforeach; ?>
+    <tr class="strong"><td></td><td><?= e(t('sie.d_sum')) ?></td><td class="right mono"><?= e(Money::format(array_sum($a['_ib']))) ?></td></tr>
+    </tbody></table>
+  </details>
+  <?php else: ?><p class="muted small"><?= e(t('sie.d_none')) ?></p><?php endif; ?>
+
+  <h3 class="sie-h"><?= e(t('sie.d_new_accounts')) ?> <span class="badge"><?= count($a['accounts']['new_list']) ?></span></h3>
+  <?php if ($a['accounts']['new_list']): ?>
+  <details class="sie-sub"><summary><?= e(t('sie.d_show')) ?></summary>
+    <table class="table table-compact"><tbody>
+    <?php foreach ($a['accounts']['new_list'] as $num => $name): ?><tr><td class="mono"><?= (int) $num ?></td><td><?= e($name) ?></td></tr><?php endforeach; ?>
+    </tbody></table>
+  </details>
+  <?php else: ?><p class="muted small"><?= e(t('sie.d_none')) ?></p><?php endif; ?>
+</details>
 
 <div class="sie-actions card">
   <form method="post" action="<?= e(url('sie/cancel')) ?>"><?= csrf_field() ?><button class="btn btn-ghost"><?= e(t('sie.cancel')) ?></button></form>

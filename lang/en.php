@@ -176,6 +176,7 @@ $t = [
     'tour.api_create.t' => 'Create an API key', 'tour.api_create.d' => 'One key per system, e.g. your booking site.', 'tour.api_steps.t' => 'How it works',
     'tour.api_steps.d' => 'Follow these steps and the example request to send vouchers automatically.', 'tour.years.t' => 'Fiscal years', 'tour.years.d' => 'Create the next year, set opening balances, lock periods and close the year.',
     'tour.members.t' => 'Invite people', 'tour.members.d' => 'Give your accountant or a colleague access as owner, bookkeeper or read-only.',
+    'sie.details' => 'Detailed view', 'sie.details_sub' => 'Errors, skipped items and every voucher', 'sie.d_errors' => 'Errors', 'sie.d_skipped' => 'Skipped vouchers (0 kr)', 'sie.d_zero_rows' => 'Rows left out (0 kr)', 'sie.d_zero_rows_sub' => 'These rows have 0 kr. The rest of each voucher is imported as usual.', 'sie.d_none' => 'None.', 'sie.d_vouchers' => 'Vouchers to import', 'sie.d_series' => '{count} vouchers', 'sie.d_rows' => 'Rows', 'sie.d_show' => 'Show list', 'sie.d_sum' => 'Sum', 'sie.d_new_accounts' => 'New accounts for this company',
     'sie.import' => 'Import SIE4', 'sie.import_desc' => 'Imports one fiscal year (#RAR 0), e.g. from Fortnox or Visma. The year must have no vouchers.',
     'sie.import_btn' => 'Import', 'sie.owner_only' => 'Only owners can import.', 'sie.confirm_import' => 'Import this file into this company?',
 
