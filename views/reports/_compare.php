@@ -11,5 +11,10 @@ if ($others): ?>
       <label class="cmp-pill"><input type="checkbox" name="cmp[]" value="<?= (int) $y['id'] ?>" <?= in_array((int) $y['id'], $cmpIds, true) ? 'checked' : '' ?> onchange="this.form.submit()"><span><?= e($yl($y)) ?></span></label>
     <?php endforeach; ?>
   </div>
+<?php else: ?>
+  <div class="cmp-years">
+    <span class="cmp-label"><?= e(t('report.compare')) ?></span>
+    <span class="muted small"><?= e(t('report.compare_none')) ?> <a class="link" href="<?= e(url('years')) ?>"><?= e(t('nav.years')) ?> →</a></span>
+  </div>
 <?php endif;
 $extra = ob_get_clean();
