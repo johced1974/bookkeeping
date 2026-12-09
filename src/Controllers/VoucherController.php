@@ -171,6 +171,8 @@ final class VoucherController extends Controller
             'date' => $date,
             'series' => $v['series'],
             'description' => $v['description'],
+            'participants' => (string) ($v['rep_participants'] ?? ''),
+            'purpose' => (string) ($v['rep_purpose'] ?? ''),
             'rows' => array_map(fn ($row) => ['account' => (string) $row['account_number'], 'description' => $row['description'], 'debit' => \App\Core\Money::toDecimal((int) $row['debit_ore']), 'credit' => \App\Core\Money::toDecimal((int) $row['credit_ore'])], $v['rows']),
         ]);
         return $this->redirect('vouchers/' . $id);
@@ -212,7 +214,7 @@ final class VoucherController extends Controller
         if ($vid && !VoucherService::find(Tenant::id(), $vid)) {
             throw new HttpException(404);
         }
-        $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? [])];
+        $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'participants' => (string) ($r->post['participants'] ?? ''), 'purpose' => (string) ($r->post['purpose'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? [])];
         return Response::json(\App\Services\ReceiptAiService::instruct(Tenant::id(), $vid ?: null, $current, (string) ($r->post['instruction'] ?? '')));
     }
 

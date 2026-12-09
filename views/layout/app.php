@@ -170,7 +170,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
 <?php if (\App\Services\ReceiptAiService::enabled()): ?>
 <button type="button" class="ai-fab" data-ai-open aria-controls="ai-panel" aria-expanded="false"><span class="ai-spark">✦</span><span class="ai-fab-label"><?= e(t('assistant.open')) ?></span></button>
 <aside class="ai-panel" id="ai-panel" hidden aria-label="<?= e(t('assistant.title')) ?>" data-tenant="<?= (int) Tenant::id() ?>"
-  data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'draft' => t('assistant.draft_created'), 'open_draft' => t('assistant.open_draft'), 'suggest' => [t('assistant.s1'), t('assistant.s2'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">
+  data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'proposal' => t('assistant.proposal'), 'fill' => t('assistant.fill'), 'filled' => t('assistant.filled'), 'fill_hint' => t('assistant.fill_hint'), 'participants' => t('editor.rep_participants'), 'purpose' => t('editor.rep_purpose'), 'missing' => t('assistant.missing'), 'suggest' => [t('assistant.s1'), t('assistant.s2'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">
   <header class="ai-head">
     <span class="ai-avatar">✦</span>
     <div class="ai-head-text"><strong><?= e(t('assistant.title')) ?></strong><span><?= e(Tenant::current()['name']) ?></span></div>

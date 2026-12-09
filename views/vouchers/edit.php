@@ -16,13 +16,15 @@ $state = [
         'debit' => (int) $r['debit_ore'] ? Money::format((int) $r['debit_ore']) : '',
         'credit' => (int) $r['credit_ore'] ? Money::format((int) $r['credit_ore']) : '',
     ], $v['rows']) : [],
+    'participants' => (string) ($v['rep_participants'] ?? ''),
+    'purpose' => (string) ($v['rep_purpose'] ?? ''),
     'readonly' => (bool) $readonly,
     'ai' => App\Services\ReceiptAiService::enabled(),
     'vat_registered' => (bool) App\Core\Tenant::current()['vat_registered'],
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
-foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised', 'dup_file', 'dup_amount', 'dup_continue', 'dup_cancel', 'dup_removed', 'take_photo', 'cam_flash_on', 'cam_flash_off', 'cam_failed', 'row_text_ph', 'debit_ph', 'credit_ph'] as $k) {
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised', 'dup_file', 'dup_amount', 'dup_continue', 'dup_cancel', 'dup_removed', 'take_photo', 'cam_flash_on', 'cam_flash_off', 'cam_failed', 'row_text_ph', 'debit_ph', 'credit_ph', 'rep_missing'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
 ?>
@@ -87,6 +89,14 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           </tfoot>
         </table>
       </div>
+      <fieldset class="rep-box" data-rep hidden>
+        <legend><span class="rep-ico">🍽</span> <?= e(t('editor.rep_title')) ?></legend>
+        <p class="rep-hint"><?= e(t('editor.rep_hint')) ?></p>
+        <div class="rep-grid">
+          <label class="field"><span><?= e(t('editor.rep_participants')) ?></span><textarea data-f="participants" rows="2" maxlength="2000" placeholder="<?= e(t('editor.rep_participants_ph')) ?>" <?= $readonly ? 'readonly' : '' ?>><?= e($state['participants']) ?></textarea></label>
+          <label class="field"><span><?= e(t('editor.rep_purpose')) ?></span><textarea data-f="purpose" rows="2" maxlength="500" placeholder="<?= e(t('editor.rep_purpose_ph')) ?>" <?= $readonly ? 'readonly' : '' ?>><?= e($state['purpose']) ?></textarea></label>
+        </div>
+      </fieldset>
       <div class="editor-errors" data-errors></div>
       <?php if (App\Services\ReceiptAiService::enabled() && !$readonly): ?>
       <form class="ai-ask" data-ai-ask autocomplete="off">

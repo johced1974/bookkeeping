@@ -85,7 +85,25 @@ final class VoucherService
             'series' => $series,
             'description' => mb_substr(trim((string) ($in['description'] ?? '')), 0, 255),
             'rows' => $rows,
+            'participants' => mb_substr(trim((string) ($in['participants'] ?? '')), 0, 2000),
+            'purpose' => mb_substr(trim((string) ($in['purpose'] ?? '')), 0, 500),
         ];
+    }
+
+    /** Representation accounts (extern 607x, intern/personal 763x): participants and purpose should be documented. */
+    public static function isRepresentationAccount(?int $n): bool
+    {
+        return $n !== null && (($n >= 6070 && $n <= 6079) || ($n >= 7630 && $n <= 7639));
+    }
+
+    public static function hasRepresentation(array $rows): bool
+    {
+        foreach ($rows as $r) {
+            if (self::isRepresentationAccount(isset($r['account_number']) ? ($r['account_number'] === null ? null : (int) $r['account_number']) : null)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Errors that prevent posting; empty array when the voucher is complete and balanced. */
@@ -153,6 +171,8 @@ final class VoucherService
                 'series' => $data['series'],
                 'voucher_date' => $data['date'],
                 'description' => $data['description'],
+                'rep_participants' => $data['participants'] !== '' ? $data['participants'] : null,
+                'rep_purpose' => $data['purpose'] !== '' ? $data['purpose'] : null,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
             ]);
@@ -210,6 +230,8 @@ final class VoucherService
                 'series' => $data['series'],
                 'voucher_date' => $data['date'],
                 'description' => $data['description'],
+                'rep_participants' => $data['participants'] !== '' ? $data['participants'] : null,
+                'rep_purpose' => $data['purpose'] !== '' ? $data['purpose'] : null,
                 'updated_by' => Auth::id(),
                 'revision' => (int) $v['revision'] + 1,
             ], ['id' => $id, 'tenant_id' => $tenantId]);
@@ -280,6 +302,8 @@ final class VoucherService
                 'number' => $number,
                 'voucher_date' => $data['date'],
                 'description' => $data['description'],
+                'rep_participants' => $data['participants'] !== '' ? $data['participants'] : null,
+                'rep_purpose' => $data['purpose'] !== '' ? $data['purpose'] : null,
                 'status' => 'posted',
                 'source' => $source,
                 'created_by' => Auth::id(),
@@ -370,6 +394,8 @@ final class VoucherService
                 'debit_ore' => (int) $r['debit_ore'],
                 'credit_ore' => (int) $r['credit_ore'],
             ], $v['rows']),
+            'participants' => (string) ($v['rep_participants'] ?? ''),
+            'purpose' => (string) ($v['rep_purpose'] ?? ''),
         ];
     }
 

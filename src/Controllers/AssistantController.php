@@ -26,4 +26,13 @@ final class AssistantController extends Controller
         $result = $svc->chat((array) ($r->post['history'] ?? []), (string) ($r->post['message'] ?? ''), (array) ($r->post['page'] ?? []));
         return Response::json($result);
     }
+
+    /** "Ja, fyll i" when no editor is open: create the draft and send the user to it. */
+    public function apply(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = AssistantService::createDraftFromProposal(Tenant::id(), (array) ($r->post['proposal'] ?? []));
+        return Response::json(['id' => $id, 'url' => url('vouchers/' . $id)]);
+    }
 }

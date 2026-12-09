@@ -73,6 +73,8 @@ final class ReceiptAiService
             "The verifikat currently in the editor:\n"
             . 'Date: ' . ($current['date'] ?? '') . "\n"
             . 'Description: ' . ($current['description'] ?? '') . "\n"
+            . 'Representation participants: ' . ($current['participants'] ?? '') . "\n"
+            . 'Representation purpose: ' . ($current['purpose'] ?? '') . "\n"
             . "Rows (account | text | debit | credit, Swedish number format):\n" . ($rows ? implode("\n", $rows) : '(no rows yet)') . "\n\n"
             . ($content ? "The attached document(s) above are the underlag for this verifikat.\n\n" : '')
             . "The user's instruction (follow it, and return the complete revised verifikat):\n" . mb_substr($instruction, 0, 2000)];
@@ -130,6 +132,10 @@ final class ReceiptAiService
             . "- date is the transaction or invoice date (YYYY-MM-DD). description is short, in Swedish: supplier + what was bought.\n"
             . "- notes: in Swedish, briefly say what you changed or anything uncertain (unreadable digits, guessed account, "
             . "non-deductible parts). Empty string if nothing.\n"
+            . "- Representation (extern 6071/6072, intern/personal 7631/7632): put who took part (names and their companies) in participants "
+            . "and the business purpose in purpose, when the document or the user's instruction says so. Keep earlier values unless asked to change them. "
+            . "If they are unknown, leave them empty and say in notes that participants and purpose must be filled in for the deduction. "
+            . "For other verifikat, participants and purpose are empty strings.\n"
             . "- If there is nothing to book, return no rows and explain in notes.";
         $context = "Company: " . $company['name'] . ' (legal form ' . $company['legal_form'] . ")\n"
             . 'VAT registered: ' . ((int) $company['vat_registered'] ? 'yes' : 'no') . "\n"
@@ -157,8 +163,10 @@ final class ReceiptAiService
                     ],
                 ],
                 'notes' => ['type' => 'string'],
+                'participants' => ['type' => 'string', 'description' => 'Representation: participants (names and companies), else empty'],
+                'purpose' => ['type' => 'string', 'description' => 'Representation: purpose, else empty'],
             ],
-            'required' => ['date', 'supplier', 'description', 'rows', 'notes'],
+            'required' => ['date', 'supplier', 'description', 'rows', 'notes', 'participants', 'purpose'],
             'additionalProperties' => false,
         ];
 
@@ -230,6 +238,8 @@ final class ReceiptAiService
                 'description' => mb_substr(trim((string) ($json['description'] ?? '')), 0, 255),
                 'rows' => $rows,
                 'notes' => trim((string) ($json['notes'] ?? '')),
+                'participants' => mb_substr(trim((string) ($json['participants'] ?? '')), 0, 2000),
+                'purpose' => mb_substr(trim((string) ($json['purpose'] ?? '')), 0, 500),
                 'unknown_accounts' => $unknown,
             ],
             'model' => (string) $msg->model,

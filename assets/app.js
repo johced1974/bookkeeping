@@ -212,7 +212,19 @@
     const diff = $('[data-diff]', root);
     diff.textContent = Money.format(d - c);
     diff.className = 'right mono ' + (d === c && d > 0 && !bad ? 'ok' : (d !== c ? 'bad' : ''));
+    updateRep();
     return { d, c };
+  }
+
+  // Representation (607x, 763x): show the participants/purpose fields.
+  const isRep = (n) => { n = parseInt(n, 10); return (n >= 6070 && n <= 6079) || (n >= 7630 && n <= 7639); };
+  const repBox = $('[data-rep]', root);
+  function hasRep() { return rows().some((r) => isRep(r.account)); }
+  function updateRep() {
+    if (!repBox) return;
+    const p = $('[data-f=participants]', root).value.trim(), u = $('[data-f=purpose]', root).value.trim();
+    repBox.hidden = !(hasRep() || p || u);
+    repBox.classList.toggle('missing', hasRep() && (!p || !u));
   }
 
   function payload() {
@@ -222,6 +234,8 @@
       date: $('[data-f=date]', root).value,
       series: $('[data-f=series]', root).value,
       description: $('[data-f=description]', root).value,
+      participants: $('[data-f=participants]', root)?.value || '',
+      purpose: $('[data-f=purpose]', root)?.value || '',
       rows: rows().filter((r) => r.account || r.description || r.debit || r.credit),
     };
   }
@@ -451,6 +465,7 @@
   });
   $$('[data-f]', root).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', changed));
   $$('[data-f]', root).forEach((el) => el.addEventListener('blur', () => { if (dirty) save(); }));
+  $$('[data-f=participants], [data-f=purpose]', root).forEach((el) => el.addEventListener('input', updateRep));
 
   $('[data-balance]', root)?.addEventListener('click', () => {
     const { d, c } = totals();
@@ -466,7 +481,11 @@
   });
 
   $('[data-post]', root)?.addEventListener('click', async (e) => {
-    if (!confirm(L.post_confirm)) return;
+    updateRep();
+    if (hasRep() && (!$('[data-f=participants]', root).value.trim() || !$('[data-f=purpose]', root).value.trim())) {
+      repBox.hidden = false;
+      if (!confirm(L.rep_missing)) { $(!$('[data-f=participants]', root).value.trim() ? '[data-f=participants]' : '[data-f=purpose]', root).focus(); return; }
+    } else if (!confirm(L.post_confirm)) return;
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
@@ -586,6 +605,8 @@
   function applySuggestion(s, title) {
     if (s.date) $('[data-f=date]', root).value = s.date;
     if (s.description) $('[data-f=description]', root).value = s.description;
+    if (s.participants) $('[data-f=participants]', root).value = s.participants;
+    if (s.purpose) $('[data-f=purpose]', root).value = s.purpose;
     if (s.rows && s.rows.length) {
       tbody.innerHTML = '';
       s.rows.forEach((r) => addRow(r));
@@ -614,6 +635,16 @@
       }));
     });
   }
+  // Lets the AI assistant panel fill a proposal into this editor ("Ja, fyll i").
+  window.BKEditor = {
+    canFill: !ro && state.status === 'draft',
+    fill(p) {
+      if (rows().some((r) => r.debit || r.credit) && !confirm(L.ai_replace)) return false;
+      applySuggestion(p, L.ai_filled);
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    },
+  };
   const askForm = $('[data-ai-ask]', root);
   askForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -624,7 +655,7 @@
     try {
       if (inFlight) await inFlight;
       const p = payload();
-      const s = await api('/api/ai/instruct', { _csrf: BK.csrf, voucher_id: state.id || 0, date: p.date, description: p.description, rows: p.rows, instruction: text });
+      const s = await api('/api/ai/instruct', { _csrf: BK.csrf, voucher_id: state.id || 0, date: p.date, description: p.description, participants: p.participants, purpose: p.purpose, rows: p.rows, instruction: text });
       applySuggestion(s, L.ai_revised);
       input.value = '';
     } catch (err) {
@@ -900,16 +931,55 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     b.className = 'ai-msg ai-' + role;
     if (role === 'user') b.textContent = text;
     else b.innerHTML = md(text);
-    (drafts || []).forEach((d) => {
-      const c = document.createElement('a');
-      c.className = 'ai-draft';
-      c.href = BK.base + d.url;
-      c.innerHTML = '<span class="ai-draft-badge">' + esc(L.draft) + '</span><strong>' + esc(d.description) + '</strong><span>' + esc(d.date) + ' · ' + esc(L.open_draft) + ' →</span>';
-      b.appendChild(c);
-    });
+    (drafts || []).forEach((p) => b.appendChild(proposalCard(p)));
     log.appendChild(b);
     log.scrollTop = log.scrollHeight;
     return b;
+  }
+
+  function proposalCard(p) {
+    const c = document.createElement('div');
+    c.className = 'ai-proposal';
+    let html = '<div class="ai-prop-head"><span class="ai-draft-badge">' + esc(L.proposal) + '</span><span>' + esc(p.date) + '</span></div>'
+      + '<strong>' + esc(p.description) + '</strong><table class="ai-prop-rows"><tbody>';
+    (p.rows || []).forEach((r) => {
+      html += '<tr><td class="acc">' + esc(r.account) + '</td><td>' + esc(r.name || r.description || '') + '</td><td class="num">' + esc(r.debit || '') + '</td><td class="num">' + esc(r.credit || '') + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    if (p.representation || p.participants || p.purpose) {
+      html += '<div class="ai-prop-rep"><div><b>' + esc(L.participants) + ':</b> ' + (p.participants ? esc(p.participants) : '<em>' + esc(L.missing) + '</em>') + '</div>'
+        + '<div><b>' + esc(L.purpose) + ':</b> ' + (p.purpose ? esc(p.purpose) : '<em>' + esc(L.missing) + '</em>') + '</div></div>';
+    }
+    html += '<div class="ai-prop-actions"><button type="button" class="btn btn-primary btn-sm" data-fill>✓ ' + esc(L.fill) + '</button><span class="ai-prop-hint">' + esc(L.fill_hint) + '</span></div>';
+    c.innerHTML = html;
+    const btn = c.querySelector('[data-fill]');
+    btn.addEventListener('click', async () => {
+      const ed = window.BKEditor;
+      if (ed && ed.canFill) {
+        if (ed.fill(p)) {
+          btn.textContent = '✓ ' + L.filled; btn.disabled = true;
+          if (window.matchMedia('(max-width: 640px)').matches) close();
+        }
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await fetch(BK.base + '/api/assistant/apply', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
+          body: JSON.stringify({ proposal: p }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || res.statusText);
+        if (window.matchMedia('(max-width: 640px)').matches) close();
+        location.href = json.url;
+      } catch (e) {
+        btn.disabled = false;
+        const err = document.createElement('div'); err.className = 'ai-prop-err'; err.textContent = (L.error || 'Error') + ': ' + e.message;
+        c.appendChild(err);
+      }
+    });
+    return c;
   }
 
   function render() {
@@ -936,7 +1006,8 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     if (!text || busy) return;
     busy = true; send.disabled = true;
     log.querySelector('.ai-suggest')?.remove();
-    const prior = history.map((h) => ({ role: h.role, text: h.text }));
+    const prior = history.map((h) => ({ role: h.role, text: h.text + (h.drafts || []).map((p) => '\n[Proposed verifikat (card with "Ja, fyll i"): ' + p.date + ' ' + p.description + '; '
+      + (p.rows || []).map((r) => r.account + ' ' + (r.debit ? 'D ' + r.debit : 'K ' + r.credit)).join(', ') + (p.participants ? '; deltagare: ' + p.participants : '') + (p.purpose ? '; syfte: ' + p.purpose : '') + ']').join('') }));
     history.push({ role: 'user', text });
     bubble('user', text);
     input.value = ''; grow();
@@ -955,8 +1026,8 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
       try { json = await res.json(); } catch (_) { /* ignore */ }
       wait.remove();
       if (!res.ok) throw new Error(json.error || res.statusText);
-      history.push({ role: 'assistant', text: json.reply, drafts: json.drafts || [] });
-      bubble('assistant', json.reply, json.drafts);
+      history.push({ role: 'assistant', text: json.reply, drafts: json.proposals || [] });
+      bubble('assistant', json.reply, json.proposals);
     } catch (e) {
       wait.remove();
       history.pop();

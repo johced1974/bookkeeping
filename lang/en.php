@@ -299,5 +299,10 @@ $t += [
     'assistant.s1' => 'How is this year going compared with last year?', 'assistant.s2' => 'What is the balance on the business account (1930)?', 'assistant.s3' => 'How much VAT do we owe for last quarter?', 'assistant.s4' => 'How do I book an expense paid with a private card?',
     'ai.limit_reached' => 'Your AI budget for this month is used up. It resets next month (ask the administrator to raise it).',
     'audit.action.ai_chat' => 'AI assistant', 'audit.action.ai_draft' => 'Draft from the AI assistant',
+    'editor.rep_title' => 'Entertainment: participants and purpose', 'editor.rep_hint' => 'The Swedish Tax Agency requires who took part and why, otherwise the deduction can be denied.',
+    'editor.rep_participants' => 'Participants', 'editor.rep_participants_ph' => 'Names and companies, e.g. Anna Svensson (Customer AB), Per Ek (own company)',
+    'editor.rep_purpose' => 'Purpose', 'editor.rep_purpose_ph' => 'E.g. business meeting about a new contract with Customer AB',
+    'editor.rep_missing' => 'This voucher is for entertainment (representation) but participants or purpose is missing. The deduction may be denied. Post anyway?',
+    'assistant.proposal' => 'Suggested voucher', 'assistant.fill' => 'Yes, fill in', 'assistant.filled' => 'Filled in', 'assistant.fill_hint' => 'You check it and click Post yourself.', 'assistant.missing' => 'missing',
 ];
 return $t;

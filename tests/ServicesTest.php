@@ -327,12 +327,19 @@ test('AI assistant tools only see the open company; drafts only, never posted', 
     assert_eq([], $found['vouchers']);
     $bal = $tool($s, 'account_balances', ['accounts' => '1930']);
     assert_eq('100.00', $bal['accounts'][0]['closing']);
-    $d = $tool($s, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'Pennor', 'rows' => [['account' => 6110, 'debit' => 80, 'credit' => 0], ['account' => 2641, 'debit' => 20, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]]);
-    assert_eq('draft', Db::value('SELECT status FROM bookkeeping_vouchers WHERE id = ?', [$d['id']]));
-    assert_eq($a, (int) Db::value('SELECT tenant_id FROM bookkeeping_vouchers WHERE id = ?', [$d['id']]));
-    assert_throws_any(fn () => $tool($s, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'Obalans', 'rows' => [['account' => 6110, 'debit' => 80, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]]));
+    $before = (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$a]);
+    $prop = ['date' => '2026-03-01', 'description' => 'Lunch kund', 'participants' => 'Anna (Kund AB)', 'purpose' => 'Avtal', 'rows' => [['account' => 6071, 'debit' => 80, 'credit' => 0], ['account' => 2641, 'debit' => 20, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]];
+    $tool($s, 'propose_voucher', $prop);
+    assert_eq($before, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ?', [$a]), 'proposal saves nothing');
+    $id = App\Services\AssistantService::createDraftFromProposal($a, $prop);
+    $v = VoucherService::find($a, $id);
+    assert_eq('draft', $v['status']);
+    assert_eq('Anna (Kund AB)', $v['rep_participants']);
+    assert_eq('Avtal', $v['rep_purpose']);
+    assert_true(VoucherService::hasRepresentation($v['rows']), 'representation detected');
+    assert_throws_any(fn () => $tool($s, 'propose_voucher', ['date' => '2026-03-01', 'description' => 'Obalans', 'rows' => [['account' => 6110, 'debit' => 80, 'credit' => 0], ['account' => 1930, 'debit' => 0, 'credit' => 100]]]));
     $ro = new App\Services\AssistantService($a, false, $yearA);
-    assert_throws_any(fn () => $tool($ro, 'create_draft_voucher', ['date' => '2026-03-01', 'description' => 'X', 'rows' => []]));
+    assert_throws_any(fn () => $tool($ro, 'propose_voucher', $prop));
 });
 
 test('AI usage cap per client', function () {

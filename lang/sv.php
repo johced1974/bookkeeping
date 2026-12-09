@@ -319,5 +319,10 @@ $t += [
     'assistant.s1' => 'Hur går det i år jämfört med förra året?', 'assistant.s2' => 'Vad är saldot på företagskontot (1930)?', 'assistant.s3' => 'Hur mycket moms ska vi betala för förra kvartalet?', 'assistant.s4' => 'Hur bokför jag ett utlägg med privat kort?',
     'ai.limit_reached' => 'Månadens AI-budget för er är slut. Den återställs nästa månad (kontakta administratören för att höja den).',
     'audit.action.ai_chat' => 'AI-assistent', 'audit.action.ai_draft' => 'Utkast från AI-assistenten',
+    'editor.rep_title' => 'Representation: deltagare och syfte', 'editor.rep_hint' => 'Skatteverket kräver att det framgår vilka som deltog och varför, annars kan avdraget för representation nekas.',
+    'editor.rep_participants' => 'Deltagare', 'editor.rep_participants_ph' => 'Namn och företag, t.ex. Anna Svensson (Kund AB), Per Ek (eget bolag)',
+    'editor.rep_purpose' => 'Syfte', 'editor.rep_purpose_ph' => 'T.ex. affärsmöte om nytt avtal med Kund AB',
+    'editor.rep_missing' => 'Verifikationen gäller representation men deltagare eller syfte saknas. Skatteverket kan neka avdraget. Bokför ändå?',
+    'assistant.proposal' => 'Förslag till verifikation', 'assistant.fill' => 'Ja, fyll i', 'assistant.filled' => 'Ifyllt', 'assistant.fill_hint' => 'Du kontrollerar och klickar Bokför själv.', 'assistant.missing' => 'saknas',
 ];
 return $t;
