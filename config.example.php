@@ -1,0 +1,33 @@
+<?php
+// Copy to config.php (never commit config.php) and fill in.
+return [
+    'env' => 'production',            // 'dev' enables the local dev login and error details
+    'dev_login' => false,             // only honoured when env = dev
+    'app_url' => 'https://www.cass.se/bookkeeping', // full public URL, no trailing slash
+    'base_path' => '/bookkeeping',    // URL path the app is served under
+    'timezone' => 'Europe/Stockholm',
+    'default_locale' => 'sv',
+
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'name' => '',
+        'user' => '',
+        'pass' => '',
+    ],
+
+    // Auth0 "Regular Web Application". Allowed Callback URL: {app_url}/callback,
+    // Allowed Logout URL: {app_url}/
+    'auth0' => [
+        'domain' => '',               // e.g. cass.eu.auth0.com
+        'client_id' => '',
+        'client_secret' => '',
+        'cookie_secret' => '',        // long random string: php -r "echo bin2hex(random_bytes(32));"
+    ],
+
+    // These e-mails become super admins on login. The very first user is always super admin.
+    'super_admin_emails' => [],
+
+    // Where attachments are stored. Keep it outside the web root if the host allows.
+    'storage_path' => __DIR__ . '/storage',
+];

@@ -1,0 +1,131 @@
+<?php
+use App\Core\Money;
+$v = $voucher;
+$title = $v ? ($v['number'] ? $v['series'] . $v['number'] : t('vouchers.status_draft')) : t('vouchers.new');
+$state = [
+    'id' => $v ? (int) $v['id'] : null,
+    'revision' => $v ? (int) $v['revision'] : 0,
+    'status' => $v['status'] ?? 'draft',
+    'label' => $v && $v['number'] ? $v['series'] . $v['number'] : null,
+    'date' => $date,
+    'series' => $v['series'] ?? 'A',
+    'description' => $v['description'] ?? '',
+    'rows' => $v ? array_map(fn ($r) => [
+        'account' => $r['account_number'] === null ? '' : (string) $r['account_number'],
+        'description' => $r['description'],
+        'debit' => (int) $r['debit_ore'] ? Money::format((int) $r['debit_ore']) : '',
+        'credit' => (int) $r['credit_ore'] ? Money::format((int) $r['credit_ore']) : '',
+    ], $v['rows']) : [],
+    'readonly' => (bool) $readonly,
+    'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
+];
+$jsI18n = [];
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint'] as $k) {
+    $jsI18n[$k] = t('editor.' . $k);
+}
+?>
+<div class="voucher-editor" data-voucher-editor>
+  <div class="page-head">
+    <div>
+      <div class="crumbs"><a href="<?= e(url('vouchers')) ?>"><?= e(t('nav.vouchers')) ?></a> /</div>
+      <h1 class="voucher-title">
+        <span data-v-title><?= e($state['label'] ?? ($v ? t('vouchers.status_draft') : t('vouchers.new'))) ?></span>
+        <span class="badge <?= $state['status'] === 'posted' ? 'badge-ok' : 'badge-draft' ?>" data-v-status><?= e(t('vouchers.status_' . $state['status'])) ?></span>
+        <?php if ($locked): ?><span class="badge badge-dark">🔒 <?= e(t('vouchers.locked')) ?></span><?php endif; ?>
+      </h1>
+    </div>
+    <div class="save-indicator" data-save-indicator aria-live="polite">
+      <span class="save-dot"></span><span data-save-text><?= e($readonly ? t('editor.readonly') : ($v ? t('editor.saved') : t('editor.draft_autosave'))) ?></span>
+    </div>
+  </div>
+
+  <?php if (!empty($related['reverses_voucher_id'])): $rv = $related['reverses_voucher_id']; ?>
+    <div class="flash flash-info"><?= e(t('vouchers.is_reversal_of')) ?> <a class="link" href="<?= e(url('vouchers/' . $rv['id'])) ?>"><?= e($rv['series'] . $rv['number']) ?></a></div>
+  <?php endif; ?>
+  <?php if (!empty($related['reversed_by_voucher_id'])): $rv = $related['reversed_by_voucher_id']; ?>
+    <div class="flash flash-warn"><?= e(t('vouchers.was_reversed_by')) ?> <a class="link" href="<?= e(url('vouchers/' . $rv['id'])) ?>"><?= e($rv['series'] . $rv['number']) ?></a></div>
+  <?php endif; ?>
+  <?php if ($state['status'] === 'posted' && !$readonly): ?>
+    <div class="flash flash-info small"><?= e(t('editor.posted_autosave')) ?></div>
+  <?php endif; ?>
+
+  <div class="editor-grid">
+    <section class="card editor-card">
+      <div class="editor-head">
+        <label class="field"><span><?= e(t('common.date')) ?></span><input type="date" data-f="date" value="<?= e($state['date']) ?>" <?= $readonly ? 'readonly' : '' ?>></label>
+        <label class="field field-series"><span><?= e(t('vouchers.series')) ?></span>
+          <select data-f="series" <?= $readonly || $state['status'] === 'posted' ? 'disabled' : '' ?>><?php foreach ($series as $s): ?><option value="<?= e($s['code']) ?>" <?= $s['code'] === $state['series'] ? 'selected' : '' ?>><?= e($s['code']) ?> – <?= e($s['name']) ?></option><?php endforeach; ?></select></label>
+        <label class="field field-grow"><span><?= e(t('common.description')) ?></span><input data-f="description" value="<?= e($state['description']) ?>" placeholder="<?= e(t('vouchers.description_ph')) ?>" maxlength="255" <?= $readonly ? 'readonly' : '' ?> autocomplete="off"></label>
+      </div>
+
+      <div class="rows-wrap">
+        <table class="rows-table">
+          <thead><tr><th class="col-acc"><?= e(t('vouchers.account')) ?></th><th class="col-name"></th><th class="col-text"><?= e(t('vouchers.row_text')) ?></th><th class="col-amt right"><?= e(t('vouchers.debit')) ?></th><th class="col-amt right"><?= e(t('vouchers.credit')) ?></th><th class="col-x"></th></tr></thead>
+          <tbody data-rows></tbody>
+          <tfoot>
+            <tr class="totals">
+              <td colspan="3" class="right">
+                <?php if (!$readonly): ?><button type="button" class="btn btn-ghost btn-sm" data-balance title="<?= e(t('editor.balance_hint')) ?>">⚖ <?= e(t('editor.balance')) ?></button><?php endif; ?>
+                <span class="muted"><?= e(t('vouchers.total')) ?></span>
+              </td>
+              <td class="right mono" data-total-debit>0,00</td>
+              <td class="right mono" data-total-credit>0,00</td>
+              <td></td>
+            </tr>
+            <tr class="diff-row"><td colspan="3" class="right muted"><?= e(t('vouchers.difference')) ?></td><td colspan="2" class="right mono" data-diff>0,00</td><td></td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="editor-errors" data-errors></div>
+
+      <div class="editor-actions">
+        <div class="left">
+          <?php if ($v && App\Core\Tenant::canWrite()): ?>
+            <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/copy')) ?>"><?= csrf_field() ?><button class="btn btn-ghost"><?= e(t('vouchers.copy')) ?></button></form>
+          <?php endif; ?>
+          <?php if ($v && $state['status'] === 'draft' && !$readonly): ?>
+            <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/delete')) ?>" data-confirm="<?= e(t('vouchers.confirm_delete')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-danger-text"><?= e(t('vouchers.delete_draft')) ?></button></form>
+          <?php endif; ?>
+          <?php if ($v && $state['status'] === 'posted' && !$v['reversed_by_voucher_id'] && !$v['reverses_voucher_id'] && App\Core\Tenant::canWrite()): ?>
+            <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/reverse')) ?>" class="inline-form" data-confirm="<?= e(t('vouchers.confirm_reverse')) ?>"><?= csrf_field() ?>
+              <input type="date" name="date" value="<?= e(date('Y-m-d')) ?>" class="input-sm"><button class="btn btn-ghost"><?= e(t('vouchers.reverse')) ?></button></form>
+          <?php endif; ?>
+        </div>
+        <div class="right">
+          <a class="btn btn-ghost" href="<?= e(url('vouchers/new')) ?>" data-new-voucher><?= e(t('vouchers.save_and_new')) ?></a>
+          <?php if ($state['status'] === 'draft' && !$readonly): ?>
+            <button type="button" class="btn btn-primary btn-lg" data-post><?= e(t('vouchers.post')) ?></button>
+          <?php endif; ?>
+        </div>
+      </div>
+    </section>
+
+    <aside class="editor-side">
+      <section class="card">
+        <h3><?= e(t('vouchers.attachments')) ?></h3>
+        <div class="dropzone<?= $readonly && !$v ? ' disabled' : '' ?>" data-dropzone>
+          <input type="file" accept="application/pdf,image/*" multiple hidden data-file>
+          <div class="dz-ico">⬆</div>
+          <div><?= e(t('vouchers.drop_here')) ?></div>
+          <small class="muted">PDF, JPG, PNG · max 20 MB</small>
+        </div>
+        <ul class="att-list" data-attachments></ul>
+      </section>
+      <?php if ($history): ?>
+      <section class="card">
+        <h3><?= e(t('vouchers.history')) ?></h3>
+        <ul class="timeline">
+          <?php foreach ($history as $h): ?>
+            <li><span class="tl-dot"></span><div><strong><?= e(t('audit.action.' . $h['action'])) ?></strong><small class="muted"><?= e(substr($h['created_at'], 0, 16)) ?> UTC · <?= e($h['user_name'] ?? '—') ?></small>
+              <?php if ($h['action'] === 'posted_changed'): ?><details><summary class="small"><?= e(t('audit.show')) ?></summary><pre class="json"><?= e(json_encode(['before' => json_decode((string) $h['before_json'], true), 'after' => json_decode((string) $h['after_json'], true)], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) ?></pre></details><?php endif; ?>
+            </div></li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+      <?php endif; ?>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="voucher-state"><?= json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="voucher-accounts"><?= json_encode($accounts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<script type="application/json" id="voucher-i18n"><?= json_encode($jsI18n, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>

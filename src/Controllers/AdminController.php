@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Audit;
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\Migrator;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Tenant;
+use App\Core\ValidationException;
+use App\Services\TenantService;
+
+/** Super admin: all tenants, all users, platform health. */
+final class AdminController extends Controller
+{
+    public function index(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $stats = [
+            'tenants' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_tenants'),
+            'active_tenants' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_tenants WHERE status = \'active\''),
+            'users' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_users'),
+            'vouchers' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE status = \'posted\''),
+            'vouchers_30d' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE status = \'posted\' AND posted_at > UTC_TIMESTAMP() - INTERVAL 30 DAY'),
+            'attachments_mb' => round((int) Db::value('SELECT COALESCE(SUM(size_bytes),0) FROM bookkeeping_attachments') / 1048576, 1),
+            'logins_7d' => (int) Db::value('SELECT COUNT(*) FROM bookkeeping_users WHERE last_login_at > UTC_TIMESTAMP() - INTERVAL 7 DAY'),
+        ];
+        $tenants = Db::all(
+            'SELECT t.*, (SELECT COUNT(*) FROM bookkeeping_memberships m WHERE m.tenant_id = t.id) AS members,
+                    (SELECT COUNT(*) FROM bookkeeping_vouchers v WHERE v.tenant_id = t.id AND v.status = \'posted\') AS vouchers,
+                    (SELECT MAX(v.updated_at) FROM bookkeeping_vouchers v WHERE v.tenant_id = t.id) AS last_activity
+             FROM bookkeeping_tenants t ORDER BY t.name'
+        );
+        $users = Db::all(
+            'SELECT u.*, (SELECT COUNT(*) FROM bookkeeping_memberships m WHERE m.user_id = u.id) AS companies FROM bookkeeping_users u ORDER BY u.name'
+        );
+        $audit = Db::all(
+            'SELECT l.*, u.name AS user_name, t.name AS tenant_name FROM bookkeeping_audit_log l
+             LEFT JOIN bookkeeping_users u ON u.id = l.user_id LEFT JOIN bookkeeping_tenants t ON t.id = l.tenant_id
+             ORDER BY l.id DESC LIMIT 30'
+        );
+        return $this->view('admin/index', [
+            'stats' => $stats, 'tenants' => $tenants, 'users' => $users, 'audit' => $audit,
+            'pending' => Migrator::pending(), 'php' => PHP_VERSION, 'db' => (string) Db::value('SELECT VERSION()'),
+            'auth0' => Auth::auth0Enabled(),
+        ]);
+    }
+
+    public function createTenant(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $ownerEmail = trim((string) $r->input('owner_email', ''));
+        $id = TenantService::create($r->post, null);
+        if ($ownerEmail !== '') {
+            TenantService::invite($id, $ownerEmail, 'owner');
+        } else {
+            Db::insert('bookkeeping_memberships', ['tenant_id' => $id, 'user_id' => Auth::id(), 'role' => 'owner']);
+        }
+        $this->flash('company.created');
+        return $this->redirect('admin');
+    }
+
+    public function tenantStatus(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $id = $this->intParam($r, 'id');
+        $status = $r->input('status') === 'suspended' ? 'suspended' : 'active';
+        Db::update('bookkeeping_tenants', ['status' => $status], ['id' => $id]);
+        Audit::log($id, 'tenant', $id, 'status_' . $status);
+        $this->flash('common.saved');
+        return $this->redirect('admin');
+    }
+
+    public function enterTenant(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $id = $this->intParam($r, 'id');
+        Tenant::switchTo($id);
+        Audit::log($id, 'tenant', $id, 'super_admin_entered');
+        return $this->redirect('/');
+    }
+
+    public function toggleAdmin(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $id = $this->intParam($r, 'id');
+        if ($id === Auth::id()) {
+            throw new ValidationException('admin.cannot_change_self');
+        }
+        Db::run('UPDATE bookkeeping_users SET is_super_admin = 1 - is_super_admin WHERE id = ?', [$id]);
+        Audit::log(null, 'user', $id, 'super_admin_toggled');
+        $this->flash('common.saved');
+        return $this->redirect('admin');
+    }
+
+    public function toggleActive(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $id = $this->intParam($r, 'id');
+        if ($id === Auth::id()) {
+            throw new ValidationException('admin.cannot_change_self');
+        }
+        Db::run('UPDATE bookkeeping_users SET is_active = 1 - is_active WHERE id = ?', [$id]);
+        Audit::log(null, 'user', $id, 'active_toggled');
+        $this->flash('common.saved');
+        return $this->redirect('admin');
+    }
+
+    public function migrate(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $applied = Migrator::migrate();
+        Audit::log(null, 'system', null, 'migrated', null, $applied);
+        $this->flash('admin.migrated', ['count' => count($applied)]);
+        return $this->redirect('admin');
+    }
+}

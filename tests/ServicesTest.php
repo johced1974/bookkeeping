@@ -1,0 +1,206 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\Money;
+use App\Services\FiscalYearService;
+use App\Services\OrgNr;
+use App\Services\ReportService;
+use App\Services\Sie4Service;
+use App\Services\TenantService;
+use App\Services\VatReportService;
+use App\Services\VoucherService;
+
+function make_company(int $year = 2026, string $vatPeriod = 'quarter'): int
+{
+    $uid = Db::insert('bookkeeping_users', ['auth_subject' => 'test|1', 'email' => 'owner@example.com', 'name' => 'Owner']);
+    Auth::actAs(Db::one('SELECT * FROM bookkeeping_users WHERE id = ?', [$uid]));
+    return TenantService::create(['name' => 'Testbolaget AB', 'org_nr' => '556677-8899', 'vat_registered' => '1', 'vat_period' => $vatPeriod], $uid, $year);
+}
+
+function v(string $date, string $text, array $rows): array
+{
+    return ['date' => $date, 'series' => 'A', 'description' => $text, 'rows' => array_map(fn ($r) => ['account' => (string) $r[0], 'debit' => $r[1] ?? '', 'credit' => $r[2] ?? ''], $rows)];
+}
+
+test('money parsing and formatting', function () {
+    assert_eq(123450, Money::parse('1 234,50'));
+    assert_eq(123450, Money::parse('1234.5'));
+    assert_eq(123450, Money::parse('1.234,50'));
+    assert_eq(123450, Money::parse('1,234.50'));
+    assert_eq(-1200, Money::parse('-12'));
+    assert_eq(null, Money::parse(''));
+    assert_throws('error.invalid_amount', fn () => Money::parse('12,345'));
+    assert_eq("1\u{00A0}234,50", Money::format(123450));
+    assert_eq('-0.05', Money::toDecimal(-5));
+});
+
+test('org nr validation', function () {
+    assert_eq('556677-8899', OrgNr::normalize('5566778899'));
+    assert_eq(null, OrgNr::normalize('556677-8898'));
+    assert_eq('SE556677889901', OrgNr::vatNumber('556677-8899'));
+});
+
+test('company gets BAS accounts, series and first year', function () {
+    $t = make_company();
+    assert_true((int) Db::value('SELECT COUNT(*) FROM bookkeeping_accounts WHERE tenant_id = ?', [$t]) > 150, 'BAS imported');
+    $y = FiscalYearService::current($t);
+    assert_eq('2026-01-01', $y['start_date']);
+    assert_eq('2026-12-31', $y['end_date']);
+    assert_throws('error.year_overlap', fn () => FiscalYearService::create($t, '2026-06-01', '2027-05-31'));
+    assert_throws('error.year_too_long', fn () => FiscalYearService::create($t, '2027-01-01', '2028-12-31'));
+});
+
+test('draft autosave, posting with gapless numbers', function () {
+    $t = make_company();
+    $id = VoucherService::createDraft($t, v('2026-02-10', '', [[1930, '', '125'], [3001, '', '']]));
+    $r = VoucherService::save($t, $id, v('2026-02-10', 'Försäljning', [[1930, '125', ''], [3001, '', '100']]), 1);
+    assert_true($r['saved']);
+    assert_eq(['error.unbalanced'], $r['errors']);
+    assert_throws('error.revision_conflict', fn () => VoucherService::save($t, $id, v('2026-02-10', 'x', []), 1));
+    assert_throws('error.unbalanced', fn () => VoucherService::post($t, $id));
+    VoucherService::save($t, $id, v('2026-02-10', 'Försäljning', [[1930, '125', ''], [3001, '', '100'], [2611, '', '25']]), 2);
+    $p = VoucherService::post($t, $id);
+    assert_eq(1, (int) $p['number']);
+    $id2 = VoucherService::createDraft($t, v('2026-01-05', 'Hyra', [[5010, '1000', ''], [1930, '', '1000']]));
+    assert_eq(2, (int) VoucherService::post($t, $id2)['number']);
+    assert_throws('error.delete_posted', fn () => VoucherService::deleteDraft($t, $id2));
+});
+
+test('posted voucher edits are audited, unbalanced edits are not saved', function () {
+    $t = make_company();
+    $id = VoucherService::createPosted($t, v('2026-03-01', 'Inköp', [[5460, '80', ''], [2641, '20', ''], [1930, '', '100']]));
+    $v = VoucherService::find($t, $id);
+    $r = VoucherService::save($t, $id, v('2026-03-01', 'Inköp', [[5460, '80', ''], [1930, '', '100']]), (int) $v['revision']);
+    assert_eq(false, $r['saved']);
+    $r = VoucherService::save($t, $id, v('2026-03-02', 'Inköp kontorsmaterial', [[6110, '80', ''], [2641, '20', ''], [1930, '', '100']]), (int) $v['revision']);
+    assert_true($r['saved']);
+    $log = Db::value('SELECT COUNT(*) FROM bookkeeping_audit_log WHERE entity = \'voucher\' AND entity_id = ? AND action = \'posted_changed\'', [$id]);
+    assert_eq(1, (int) $log);
+    FiscalYearService::createNext($t);
+    assert_throws('error.posted_change_year', fn () => VoucherService::save($t, $id, v('2027-01-02', 'x', [[6110, '80', ''], [1930, '', '80']]), $r['revision']));
+});
+
+test('locked periods block changes, reversal works', function () {
+    $t = make_company();
+    $y = FiscalYearService::current($t);
+    $id = VoucherService::createPosted($t, v('2026-01-15', 'Hyra', [[5010, '1000', ''], [1930, '', '1000']]));
+    FiscalYearService::lockThrough($t, (int) $y['id'], '2026-03-31');
+    assert_throws('error.period_locked', fn () => VoucherService::save($t, $id, v('2026-01-15', 'Hyra jan', [[5010, '1000', ''], [1930, '', '1000']])));
+    assert_throws('error.period_locked', fn () => VoucherService::createDraft($t, v('2026-02-01', 'x', [])));
+    assert_throws('error.lock_backwards', fn () => FiscalYearService::lockThrough($t, (int) $y['id'], '2026-01-31'));
+    $rev = VoucherService::reverse($t, $id, '2026-04-01');
+    $rv = VoucherService::find($t, $rev);
+    assert_eq(100000, (int) $rv['rows'][1]['debit_ore']);
+    $tb = ReportService::trialBalance($t, $y, $y['start_date'], $y['end_date']);
+    assert_eq(0, $tb['totals']['closing']);
+    assert_eq([], array_filter(array_column($tb['rows'], 'closing')), 'everything reversed');
+});
+
+test('VAT report boxes and settlement', function () {
+    $t = make_company();
+    // Sale 10 000 + 25% VAT
+    VoucherService::createPosted($t, v('2026-01-20', 'Faktura 1', [[1510, '12500,40', ''], [3001, '', '10000,32'], [2611, '', '2500,08']]));
+    // Sale 12% food 1 000 + 120
+    VoucherService::createPosted($t, v('2026-02-02', 'Kassa', [[1930, '1120', ''], [3002, '', '1000'], [2621, '', '120']]));
+    // Purchase with 25% VAT
+    VoucherService::createPosted($t, v('2026-02-10', 'Inköp', [[5460, '800', ''], [2641, '200,50', ''], [2440, '', '1000,50']]));
+    // EU service purchase, reverse charge
+    VoucherService::createPosted($t, v('2026-03-05', 'Google Ads', [[5910, '400', ''], [4535, '400', ''], [4598, '', '400'], [2645, '100', ''], [2614, '', '100'], [1930, '', '400']]));
+    // Outside the quarter
+    VoucherService::createPosted($t, v('2026-04-01', 'Q2', [[1930, '125', ''], [3001, '', '100'], [2611, '', '25']]));
+    $r = VatReportService::compute($t, '2026-01-01', '2026-03-31');
+    $b = $r['boxes'];
+    assert_eq(11000, $b['05'], 'box 05');
+    assert_eq(2500, $b['10'], 'box 10');
+    assert_eq(120, $b['11'], 'box 11');
+    assert_eq(400, $b['21'], 'box 21');
+    assert_eq(100, $b['30'], 'box 30');
+    assert_eq(300, $b['48'], 'box 48');
+    assert_eq(2500 + 120 + 100 - 300, $b['49'], 'box 49');
+    $vid = VatReportService::settle($t, '2026-01-01', '2026-03-31', '2026-04-12', true);
+    $sv = VoucherService::find($t, $vid);
+    $tot = VoucherService::totals($sv['rows']);
+    assert_eq(0, $tot['diff']);
+    $acc2650 = array_values(array_filter($sv['rows'], fn ($row) => (int) $row['account_number'] === 2650))[0];
+    assert_eq(242000, (int) $acc2650['credit_ore']);
+    $y = FiscalYearService::current($t);
+    assert_eq('2026-03-31', FiscalYearService::find($t, (int) $y['id'])['locked_through']);
+    assert_throws('error.vat_already_settled', fn () => VatReportService::settle($t, '2026-01-01', '2026-03-31', '2026-04-12', false));
+    // After settlement the quarter still reports the same (settlement voucher has no box accounts but VAT accounts are zeroed)
+    $vatQ1After = VatReportService::compute($t, '2026-01-01', '2026-03-31');
+    assert_eq(2420, $vatQ1After['boxes']['49']);
+});
+
+test('vat periods', function () {
+    $y = ['start_date' => '2026-01-01', 'end_date' => '2026-12-31'];
+    assert_eq(4, count(FiscalYearService::vatPeriods($y, 'quarter')));
+    assert_eq(12, count(FiscalYearService::vatPeriods($y, 'month')));
+    assert_eq(['2026-10-01', '2026-12-31'], FiscalYearService::vatPeriods($y, 'quarter')[3]);
+    $broken = ['start_date' => '2026-05-01', 'end_date' => '2027-04-30'];
+    assert_eq(['2026-05-01', '2026-06-30'], FiscalYearService::vatPeriods($broken, 'quarter')[0]);
+});
+
+test('year carry-over moves result to 2099', function () {
+    $t = make_company(2025);
+    $y25 = FiscalYearService::current($t);
+    FiscalYearService::setOpeningBalances($t, (int) $y25['id'], [1930 => 5000000, 2081 => -2500000, 2091 => -2500000]);
+    VoucherService::createPosted($t, v('2025-05-01', 'Försäljning', [[1930, '1000', ''], [3004, '', '1000']]));
+    $y26 = FiscalYearService::createNext($t);
+    $ib = FiscalYearService::openingBalances($t, $y26);
+    assert_eq(5100000, $ib[1930]);
+    assert_eq(-100000, $ib[2099]);
+    $bs = ReportService::balanceSheet($t, FiscalYearService::find($t, $y26), '2026-12-31');
+    assert_eq($bs['totals']['assets'], $bs['totals']['liabilities']);
+});
+
+test('SIE4 export and import round-trip', function () {
+    $t = make_company();
+    $y = FiscalYearService::current($t);
+    FiscalYearService::setOpeningBalances($t, (int) $y['id'], [1930 => 100000, 2081 => -100000]);
+    VoucherService::createPosted($t, v('2026-02-01', 'Räksmörgås "special"', [[1930, '125', ''], [3001, '', '100'], [2611, '', '25']]));
+    $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$t]);
+    $sie = Sie4Service::export($tenant, $y);
+    assert_true(str_contains($sie, '#SIETYP 4'));
+    $parsed = Sie4Service::parse($sie);
+    assert_eq('Räksmörgås "special"', $parsed['vouchers'][0]['description']);
+    assert_eq('556677-8899', $parsed['orgnr']);
+    $uid = Auth::id();
+    $t2 = TenantService::create(['name' => 'Kopia AB', 'org_nr' => '556677-8899'], $uid, 2025);
+    $sum = Sie4Service::import($t2, $sie);
+    assert_eq(1, $sum['vouchers']);
+    $y2 = FiscalYearService::forDate($t2, '2026-06-01');
+    $tb1 = ReportService::trialBalance($t, $y, $y['start_date'], $y['end_date']);
+    $tb2 = ReportService::trialBalance($t2, $y2, $y2['start_date'], $y2['end_date']);
+    assert_eq($tb1['rows'], $tb2['rows']);
+    assert_throws('error.sie_year_not_empty', fn () => Sie4Service::import($t2, $sie));
+});
+
+test('tenant isolation: vouchers of another tenant are invisible', function () {
+    $t1 = make_company();
+    $t2 = TenantService::create(['name' => 'Annat AB', 'org_nr' => '556677-8899'], Auth::id(), 2026);
+    $id = VoucherService::createPosted($t1, v('2026-02-01', 'Hemlig', [[1930, '1', ''], [3004, '', '1']]));
+    assert_eq(null, VoucherService::find($t2, $id));
+    assert_throws('error.unknown_account', fn () => VoucherService::createDraft($t2, v('2026-02-01', 'x', [[99999, '1', '']])));
+});
+
+test('invites are claimed on first login and last owner is protected', function () {
+    $t = make_company();
+    TenantService::invite($t, 'Revisor@Example.com', 'readonly');
+    $_SESSION = [];
+    $u = Auth::loginWithProfile('auth0|abc', 'revisor@example.com', 'Revisor');
+    assert_eq('readonly', Db::value('SELECT role FROM bookkeeping_memberships WHERE tenant_id = ? AND user_id = ?', [$t, $u['id']]));
+    $owner = Db::value('SELECT id FROM bookkeeping_memberships WHERE tenant_id = ? AND role = \'owner\'', [$t]);
+    assert_throws('error.last_owner', fn () => TenantService::removeMember($t, (int) $owner));
+});
+
+test('API keys: only hash stored, revoked keys rejected', function () {
+    $t = make_company();
+    $k = App\Services\ApiKeyService::create($t, 'Booking', true);
+    assert_eq(0, (int) Db::value('SELECT COUNT(*) FROM bookkeeping_api_keys WHERE key_hash = ?', [$k['key']]), 'plain key not stored');
+    assert_eq($t, (int) App\Services\ApiKeyService::authenticate($k['key'])['tenant_id']);
+    App\Services\ApiKeyService::revoke($t, $k['id']);
+    assert_eq(null, App\Services\ApiKeyService::authenticate($k['key']));
+    assert_eq(null, App\Services\ApiKeyService::authenticate('bk_' . str_repeat('0', 48)));
+});

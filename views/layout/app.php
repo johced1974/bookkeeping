@@ -1,0 +1,112 @@
+<?php
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\Flash;
+use App\Core\I18n;
+use App\Core\Tenant;
+use App\Services\FiscalYearService;
+
+$user = Auth::user();
+$tenant = Tenant::has() ? Tenant::current() : null;
+$years = $tenant ? FiscalYearService::all((int) $tenant['id']) : [];
+$curYearId = $tenant ? (int) ($_SESSION['year'][$tenant['id']] ?? (FiscalYearService::current((int) $tenant['id'])['id'] ?? 0)) : 0;
+$path = '/' . trim(App\Core\Request::fromGlobals()->path ?? '/', '/');
+$active = function (string $prefix) use ($path): string {
+    return ($prefix === '/' ? $path === '/' : str_starts_with($path, $prefix)) ? ' active' : '';
+};
+$companyCount = $user ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_memberships WHERE user_id = ?', [$user['id']]) : 0;
+$draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND status = \'draft\'', [$tenant['id']]) : 0;
+?><!DOCTYPE html>
+<html lang="<?= e(I18n::locale()) ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e(($title ?? '') !== '' ? $title . ' · ' : '') ?>Cass Bookkeeping</title>
+<link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
+<link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<meta name="csrf-token" content="<?= e(App\Core\Csrf::token()) ?>">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="<?= e(url('/')) ?>">
+      <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="3" y="3" width="26" height="26" rx="8" fill="url(#bg)"/><path d="M10 21V11h7a4 4 0 0 1 0 8h-7M15 19l4 4" stroke="#0f172a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="brand-text">Cass<strong>Bookkeeping</strong></span>
+    </a>
+    <?php if ($tenant): ?>
+    <nav class="nav">
+      <div class="nav-label"><?= e(t('nav.bookkeeping')) ?></div>
+      <a class="nav-item<?= $active('/') ?>" href="<?= e(url('/')) ?>"><i class="ico ico-home"></i><?= e(t('nav.dashboard')) ?></a>
+      <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
+      <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
+      <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <div class="nav-label"><?= e(t('nav.reports')) ?></div>
+      <a class="nav-item<?= $active('/reports/vat') ?>" href="<?= e(url('reports/vat')) ?>"><i class="ico ico-pct"></i><?= e(t('nav.vat')) ?></a>
+      <a class="nav-item<?= $path === '/reports' || (str_starts_with($path, '/reports/') && !str_starts_with($path, '/reports/vat')) ? ' active' : '' ?>" href="<?= e(url('reports')) ?>"><i class="ico ico-chart"></i><?= e(t('nav.reports_all')) ?></a>
+      <a class="nav-item<?= $active('/sie') ?>" href="<?= e(url('sie')) ?>"><i class="ico ico-swap"></i><?= e(t('nav.sie')) ?></a>
+      <div class="nav-label"><?= e(t('nav.company')) ?></div>
+      <a class="nav-item<?= $path === '/company' ? ' active' : '' ?>" href="<?= e(url('company')) ?>"><i class="ico ico-building"></i><?= e(t('nav.company_info')) ?></a>
+      <a class="nav-item<?= $active('/company/members') ?>" href="<?= e(url('company/members')) ?>"><i class="ico ico-users"></i><?= e(t('nav.members')) ?></a>
+      <?php if (App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/company/api') ?>" href="<?= e(url('company/api')) ?>"><i class="ico ico-plug"></i><?= e(t('nav.api')) ?></a><?php endif; ?>
+      <a class="nav-item<?= $active('/company/audit') ?>" href="<?= e(url('company/audit')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.audit')) ?></a>
+    </nav>
+    <?php endif; ?>
+    <?php if ($user && $user['is_super_admin']): ?>
+    <nav class="nav nav-admin">
+      <a class="nav-item<?= $active('/admin') ?>" href="<?= e(url('admin')) ?>"><i class="ico ico-crown"></i><?= e(t('nav.admin')) ?></a>
+    </nav>
+    <?php endif; ?>
+    <div class="sidebar-foot">
+      <form method="post" action="<?= e(url('locale')) ?>" class="lang-switch">
+        <?= csrf_field() ?>
+        <button name="locale" value="sv" class="<?= I18n::locale() === 'sv' ? 'on' : '' ?>">SV</button>
+        <button name="locale" value="en" class="<?= I18n::locale() === 'en' ? 'on' : '' ?>">EN</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <?php if ($tenant): ?>
+        <a class="company-chip" href="<?= e(url('companies')) ?>" title="<?= e(t('nav.switch_company')) ?>">
+          <span class="avatar avatar-co"><?= e(mb_strtoupper(mb_substr($tenant['name'], 0, 1))) ?></span>
+          <span><strong><?= e($tenant['name']) ?></strong><small><?= e($tenant['org_nr']) ?> · <?= e(t('role.' . Tenant::role())) ?></small></span>
+          <i class="ico ico-chevron"></i>
+        </a>
+        <?php if ($years): ?>
+        <form method="post" action="<?= e(url('year/select')) ?>" class="year-select">
+          <?= csrf_field() ?>
+          <label><?= e(t('years.fiscal_year')) ?></label>
+          <select name="year_id" onchange="this.form.submit()">
+            <?php foreach ($years as $y): ?>
+              <option value="<?= (int) $y['id'] ?>" <?= (int) $y['id'] === $curYearId ? 'selected' : '' ?>><?= e(substr($y['start_date'], 0, 7) === substr($y['start_date'], 0, 4) . '-01' && substr($y['end_date'], 5) === '12-31' && substr($y['start_date'], 0, 4) === substr($y['end_date'], 0, 4) ? substr($y['start_date'], 0, 4) : $y['start_date'] . ' – ' . $y['end_date']) ?><?= $y['status'] === 'closed' ? ' 🔒' : '' ?></option>
+            <?php endforeach; ?>
+          </select>
+        </form>
+        <?php endif; ?>
+        <?php endif; ?>
+      </div>
+      <div class="topbar-right">
+        <?php if ($tenant && Tenant::canWrite()): ?>
+          <a class="btn btn-primary" href="<?= e(url('vouchers/new')) ?>"><i class="ico ico-plus"></i><?= e(t('vouchers.new')) ?></a>
+        <?php endif; ?>
+        <div class="user-menu">
+          <span class="avatar"><?= e(mb_strtoupper(mb_substr($user['name'] ?? '?', 0, 1))) ?></span>
+          <span class="user-name"><?= e($user['name'] ?? '') ?></span>
+          <form method="post" action="<?= e(url('logout')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" title="<?= e(t('auth.logout')) ?>"><?= e(t('auth.logout')) ?></button></form>
+        </div>
+      </div>
+    </header>
+    <main class="content">
+      <?php foreach (Flash::pull() as $f): ?>
+        <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?><button class="flash-x" onclick="this.parentNode.remove()">×</button></div>
+      <?php endforeach; ?>
+      <?= $content ?>
+    </main>
+  </div>
+</div>
+<script>window.BK = { base: <?= json_encode(rtrim(url(''), '/')) ?>, locale: <?= json_encode(I18n::locale()) ?>, csrf: <?= json_encode(App\Core\Csrf::token()) ?> };</script>
+<script src="<?= e(asset('app.js')) ?>"></script>
+</body>
+</html>

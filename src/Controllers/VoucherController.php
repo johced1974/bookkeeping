@@ -1,0 +1,189 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Db;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\Tenant;
+use App\Services\AccountService;
+use App\Services\AttachmentService;
+use App\Services\FiscalYearService;
+use App\Services\VoucherService;
+
+final class VoucherController extends Controller
+{
+    public function index(Request $r): Response
+    {
+        $this->tenant();
+        $year = $this->year();
+        $filter = ['status' => in_array($r->input('status'), ['draft', 'posted'], true) ? $r->input('status') : null, 'q' => trim((string) $r->input('q', ''))];
+        return $this->view('vouchers/index', ['year' => $year, 'vouchers' => VoucherService::list(Tenant::id(), (int) $year['id'], $filter), 'filter' => $filter]);
+    }
+
+    public function create(Request $r): Response
+    {
+        $this->tenant();
+        $year = $this->year();
+        $today = date('Y-m-d');
+        $date = ($today >= $year['start_date'] && $today <= $year['end_date']) ? $today : $year['end_date'];
+        return $this->editor(null, $date);
+    }
+
+    public function edit(Request $r): Response
+    {
+        $this->tenant();
+        $v = VoucherService::find(Tenant::id(), $this->intParam($r, 'id'));
+        if (!$v) {
+            throw new HttpException(404);
+        }
+        return $this->editor($v, $v['voucher_date']);
+    }
+
+    private function editor(?array $v, string $date): Response
+    {
+        $tid = Tenant::id();
+        $accounts = array_map(fn ($a) => ['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box']], AccountService::all($tid, true));
+        $series = Db::all('SELECT code, name FROM bookkeeping_voucher_series WHERE tenant_id = ? ORDER BY code', [$tid]);
+        $locked = false;
+        $year = null;
+        if ($v) {
+            $year = FiscalYearService::find($tid, (int) $v['fiscal_year_id']);
+            $locked = FiscalYearService::isLocked($year, $v['voucher_date']);
+        }
+        $related = [];
+        foreach (['reverses_voucher_id', 'reversed_by_voucher_id'] as $k) {
+            if ($v && $v[$k]) {
+                $related[$k] = Db::one('SELECT id, series, number FROM bookkeeping_vouchers WHERE id = ? AND tenant_id = ?', [$v[$k], $tid]);
+            }
+        }
+        return $this->view('vouchers/edit', [
+            'voucher' => $v,
+            'date' => $date,
+            'accounts' => $accounts,
+            'series' => $series,
+            'attachments' => $v ? AttachmentService::forVoucher($tid, (int) $v['id']) : [],
+            'history' => $v ? VoucherService::history($tid, (int) $v['id']) : [],
+            'locked' => $locked,
+            'readonly' => !Tenant::canWrite() || $locked || ($v && ($v['reverses_voucher_id'] || $v['reversed_by_voucher_id'])),
+            'related' => $related,
+        ]);
+    }
+
+    /** JSON: create a draft on the first autosave. */
+    public function apiCreate(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = VoucherService::createDraft(Tenant::id(), $r->post, true);
+        $v = VoucherService::find(Tenant::id(), $id);
+        return Response::json(['id' => $id, 'revision' => (int) $v['revision'], 'saved' => true, 'errors' => $this->errs(VoucherService::postingErrors(VoucherService::snapshot($v))), 'url' => url('vouchers/' . $id), 'updated_at' => $v['updated_at']]);
+    }
+
+    /** JSON: autosave. */
+    public function apiSave(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = $this->intParam($r, 'id');
+        $rev = isset($r->post['revision']) ? (int) $r->post['revision'] : null;
+        $res = VoucherService::save(Tenant::id(), $id, $r->post, $rev);
+        return Response::json(['id' => $id, 'revision' => $res['revision'], 'saved' => $res['saved'], 'errors' => $this->errs($res['errors']), 'warnings' => $res['warnings'] ?? [], 'updated_at' => date('H:i:s')]);
+    }
+
+    /** JSON: save then post. */
+    public function apiPost(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = $this->intParam($r, 'id');
+        if (isset($r->post['rows'])) {
+            VoucherService::save(Tenant::id(), $id, $r->post, isset($r->post['revision']) ? (int) $r->post['revision'] : null);
+        }
+        $v = VoucherService::post(Tenant::id(), $id);
+        $this->flash('vouchers.posted_flash', ['number' => VoucherService::label($v)]);
+        return Response::json(['id' => $id, 'number' => VoucherService::label($v), 'revision' => (int) $v['revision'], 'url' => url('vouchers/' . $id)]);
+    }
+
+    private function errs(array $keys): array
+    {
+        return array_map(fn ($k) => t($k), $keys);
+    }
+
+    public function delete(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        VoucherService::deleteDraft(Tenant::id(), $this->intParam($r, 'id'));
+        $this->flash('vouchers.deleted');
+        return $this->redirect('vouchers');
+    }
+
+    public function reverse(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = VoucherService::reverse(Tenant::id(), $this->intParam($r, 'id'), $this->date($r->input('date'), date('Y-m-d')));
+        $this->flash('vouchers.reversed_flash');
+        return $this->redirect('vouchers/' . $id);
+    }
+
+    public function copy(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $v = VoucherService::find(Tenant::id(), $this->intParam($r, 'id'));
+        if (!$v) {
+            throw new HttpException(404);
+        }
+        $year = $this->year();
+        $today = date('Y-m-d');
+        $date = ($today >= $year['start_date'] && $today <= $year['end_date']) ? $today : $v['voucher_date'];
+        $id = VoucherService::createDraft(Tenant::id(), [
+            'date' => $date,
+            'series' => $v['series'],
+            'description' => $v['description'],
+            'rows' => array_map(fn ($row) => ['account' => (string) $row['account_number'], 'description' => $row['description'], 'debit' => \App\Core\Money::toDecimal((int) $row['debit_ore']), 'credit' => \App\Core\Money::toDecimal((int) $row['credit_ore'])], $v['rows']),
+        ]);
+        return $this->redirect('vouchers/' . $id);
+    }
+
+    public function upload(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $id = $this->intParam($r, 'id');
+        $f = $r->files['file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
+            throw new \App\Core\ValidationException('error.attachment_size');
+        }
+        $aid = AttachmentService::store(Tenant::id(), $id, $f['tmp_name'], (string) $f['name']);
+        $a = AttachmentService::find(Tenant::id(), $aid);
+        return Response::json(['id' => $aid, 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $aid)]);
+    }
+
+    public function attachment(Request $r): Response
+    {
+        $this->tenant();
+        $a = AttachmentService::find(Tenant::id(), $this->intParam($r, 'id'));
+        if (!$a || !is_file(AttachmentService::path($a))) {
+            throw new HttpException(404);
+        }
+        return new Response((string) file_get_contents(AttachmentService::path($a)), 200, [
+            'Content-Type' => $a['mime_type'],
+            'Content-Disposition' => ($r->input('download') ? 'attachment' : 'inline') . '; filename="' . str_replace('"', '', $a['original_name']) . '"',
+            'Cache-Control' => 'private, max-age=3600',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; object-src 'self'",
+        ]);
+    }
+
+    public function deleteAttachment(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        AttachmentService::delete(Tenant::id(), $this->intParam($r, 'id'));
+        return Response::json(['ok' => true]);
+    }
+}

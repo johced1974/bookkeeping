@@ -1,0 +1,229 @@
+<?php
+// Svenska
+$t = [
+    // Navigation
+    'nav.bookkeeping' => 'Bokföring', 'nav.dashboard' => 'Översikt', 'nav.vouchers' => 'Verifikationer', 'nav.accounts' => 'Kontoplan',
+    'nav.years' => 'Räkenskapsår', 'nav.reports' => 'Rapporter', 'nav.vat' => 'Momsrapport', 'nav.reports_all' => 'Alla rapporter',
+    'nav.sie' => 'SIE import/export', 'nav.company' => 'Företag', 'nav.company_info' => 'Företagsuppgifter', 'nav.members' => 'Användare',
+    'nav.audit' => 'Behandlingshistorik', 'nav.admin' => 'Superadmin', 'nav.switch_company' => 'Byt företag', 'nav.api' => 'API-nycklar',
+
+    // Common
+    'common.save' => 'Spara', 'common.saved' => 'Sparat.', 'common.cancel' => 'Avbryt', 'common.edit' => 'Ändra', 'common.remove' => 'Ta bort',
+    'common.email' => 'E-post', 'common.name' => 'Namn', 'common.date' => 'Datum', 'common.description' => 'Beskrivning', 'common.amount' => 'Belopp',
+    'common.from' => 'Från', 'common.to' => 'Till', 'common.all' => 'Alla', 'common.filter' => 'Filtrera…', 'common.show_all' => 'Visa alla',
+    'common.print' => 'Skriv ut / PDF', 'common.update' => 'Uppdatera', 'common.back_home' => 'Till översikten', 'common.newer' => 'Nyare',
+    'common.older' => 'Äldre', 'common.coming' => 'Kommer snart', 'common.copy' => 'Kopiera',
+
+    // Auth
+    'auth.tagline' => 'Bokföring för svenska företag', 'auth.welcome' => 'Välkommen', 'auth.intro' => 'Logga in för att fortsätta till din bokföring.',
+    'auth.login' => 'Logga in', 'auth.signup' => 'Skapa konto', 'auth.logout' => 'Logga ut', 'auth.dev_login' => 'Logga in (utvecklingsläge)',
+    'auth.not_configured' => 'Inloggning är inte konfigurerad. Fyll i Auth0-uppgifterna i config.php.',
+    'auth.failed' => 'Inloggningen misslyckades. {detail}', 'auth.verify_email' => 'Bekräfta din e-postadress via länken vi skickade och logga sedan in igen.',
+
+    // Roles & legal forms
+    'role.owner' => 'Ägare', 'role.bookkeeper' => 'Bokförare', 'role.readonly' => 'Läsbehörighet',
+    'role.owner_desc' => 'allt, inklusive användare och låsning', 'role.bookkeeper_desc' => 'bokföra och rapporter', 'role.readonly_desc' => 't.ex. revisor',
+    'legal.AB' => 'Aktiebolag', 'legal.EF' => 'Enskild firma', 'legal.HB' => 'Handelsbolag', 'legal.KB' => 'Kommanditbolag',
+    'legal.EK' => 'Ekonomisk förening', 'legal.IF' => 'Ideell förening', 'legal.OTHER' => 'Annan',
+
+    // Dashboard
+    'dashboard.hello' => 'Hej {name}!', 'dashboard.subtitle' => '{company} · räkenskapsår {from} – {to}',
+    'dashboard.revenue' => 'Intäkter', 'dashboard.expenses' => 'Kostnader', 'dashboard.result' => 'Resultat', 'dashboard.cash' => 'Likvida medel',
+    'dashboard.cash_sub' => 'Kassa och bank (19xx)', 'dashboard.vat_period' => 'Moms innevarande period', 'dashboard.this_year' => 'Hittills i år',
+    'dashboard.monthly' => 'Intäkter och kostnader per månad', 'dashboard.no_data' => 'Inga bokförda verifikationer ännu.',
+    'dashboard.recent' => 'Senaste verifikationer', 'dashboard.quick_vat' => 'Momsdeklarationens rutor', 'dashboard.quick_tb' => 'Saldon per konto',
+    'dashboard.quick_sie' => 'Flytta data till/från andra system', 'dashboard.quick_years' => '{count} bokförda verifikationer i år',
+
+    // Company
+    'company.choose' => 'Välj företag', 'company.choose_sub' => 'Företag du har tillgång till.', 'company.new' => 'Nytt företag',
+    'company.none_title' => 'Inget företag ännu', 'company.none_text' => 'Lägg upp ditt första företag för att börja bokföra.',
+    'company.created' => 'Företaget är skapat med BAS-kontoplan och ett första räkenskapsår.', 'company.create' => 'Skapa företag',
+    'company.form_sub' => 'Uppgifterna används i rapporter, SIE-filer och kommande deklarationer till Skatteverket.',
+    'company.basics' => 'Grunduppgifter', 'company.name' => 'Företagsnamn', 'company.org_nr' => 'Organisationsnummer', 'company.legal_form' => 'Bolagsform',
+    'company.sni' => 'SNI-kod', 'company.contact' => 'Kontaktperson', 'company.address' => 'Adress och kontakt', 'company.address1' => 'Gatuadress',
+    'company.address2' => 'Adressrad 2', 'company.postal_code' => 'Postnummer', 'company.city' => 'Ort', 'company.country' => 'Land',
+    'company.phone' => 'Telefon', 'company.website' => 'Webbplats', 'company.tax' => 'Moms och redovisning', 'company.f_skatt' => 'Godkänd för F-skatt',
+    'company.vat_registered' => 'Momsregistrerad', 'company.vat_number' => 'Momsregistreringsnummer', 'company.vat_number_auto' => 'Skapas automatiskt (SE…01)',
+    'company.vat_period' => 'Momsredovisningsperiod', 'company.method' => 'Bokföringsmetod', 'company.method_invoice' => 'Faktureringsmetoden',
+    'company.method_cash' => 'Kontantmetoden', 'company.standard' => 'Regelverk', 'company.fy_start' => 'Räkenskapsåret börjar',
+    'company.first_year' => 'Första räkenskapsår (startår)', 'company.payment' => 'Betalningsuppgifter',
+
+    // Members
+    'members.sub' => 'Vilka som har tillgång till företagets bokföring.', 'members.role' => 'Roll', 'members.last_login' => 'Senast inloggad',
+    'members.pending' => 'Inbjuden', 'members.invite' => 'Bjud in', 'members.invite_sub' => 'Personen får tillgång när hen loggar in med denna e-postadress.',
+    'members.send_invite' => 'Lägg till', 'members.invited' => 'Inbjudan är registrerad.', 'members.removed' => 'Användaren är borttagen.',
+    'members.confirm_remove' => 'Ta bort användarens åtkomst till företaget?',
+
+    // Audit
+    'audit.sub' => 'Alla ändringar i bokföringen loggas (vem, när och vad) enligt bokföringslagen.', 'audit.time' => 'Tid', 'audit.user' => 'Användare',
+    'audit.what' => 'Händelse', 'audit.details' => 'Detaljer', 'audit.show' => 'Visa ändring',
+    'audit.action.created' => 'Skapad', 'audit.action.updated' => 'Ändrad', 'audit.action.draft_created' => 'Utkast skapat', 'audit.action.posted' => 'Bokförd',
+    'audit.action.posted_changed' => 'Bokförd verifikation ändrad', 'audit.action.reversed' => 'Rättad med motverifikation', 'audit.action.draft_deleted' => 'Utkast borttaget',
+    'audit.action.attachment_added' => 'Bilaga tillagd', 'audit.action.attachment_removed' => 'Bilaga borttagen',
+    'audit.action.opening_balances_carried_over' => 'Ingående balanser överförda', 'audit.action.opening_balances_set' => 'Ingående balanser ändrade',
+    'audit.action.locked' => 'Period låst', 'audit.action.closed' => 'Räkenskapsår stängt', 'audit.action.invited' => 'Användare inbjuden',
+    'audit.action.role_changed' => 'Roll ändrad', 'audit.action.removed' => 'Borttagen', 'audit.action.settled' => 'Momsredovisning bokförd',
+    'audit.action.imported' => 'SIE importerad', 'audit.action.exported' => 'SIE exporterad', 'audit.action.status_active' => 'Aktiverat',
+    'audit.action.status_suspended' => 'Spärrat', 'audit.action.super_admin_entered' => 'Superadmin öppnade företaget',
+    'audit.action.super_admin_toggled' => 'Superadmin-behörighet ändrad', 'audit.action.active_toggled' => 'Konto aktiverat/inaktiverat',
+    'audit.action.migrated' => 'Databas uppdaterad', 'audit.action.revoked' => 'Återkallad',
+
+    // Years
+    'years.fiscal_year' => 'Räkenskapsår', 'years.sub' => 'Räkenskapsår, ingående balanser och periodlåsning.', 'years.create_next' => 'Skapa nästa år',
+    'years.vouchers' => 'bokförda verifikationer', 'years.drafts' => 'utkast', 'years.status_open' => 'Öppet', 'years.status_closed' => 'Stängt',
+    'years.locked_through' => 'Låst t.o.m. {date}', 'years.opening_balances' => 'Ingående balanser', 'years.carry_over' => 'Hämta IB från föregående år',
+    'years.lock' => 'Lås t.o.m.', 'years.close' => 'Stäng året', 'years.custom' => 'Avvikande eller förlängt räkenskapsår',
+    'years.custom_sub' => 'Ett räkenskapsår är normalt 12 månader men får vara kortare eller upp till 18 månader vid start eller omläggning.',
+    'years.create' => 'Skapa räkenskapsår', 'years.created' => 'Räkenskapsåret är skapat.', 'years.locked' => 'Perioden är låst.',
+    'years.closed' => 'Räkenskapsåret är stängt.', 'years.carried_over' => '{count} ingående balanser hämtades från föregående år.',
+    'years.confirm_carry' => 'Ersätt årets ingående balanser med föregående års utgående balanser?',
+    'years.confirm_lock' => 'Låsta perioder kan inte ändras eller låsas upp. Fortsätta?',
+    'years.confirm_close' => 'Stäng räkenskapsåret? Inga fler ändringar kan göras.',
+    'years.opening_sub' => 'Balanskontonas saldon vid årets början.', 'years.only_nonzero' => 'Visa bara konton med saldo',
+    'years.ib_amount' => 'Ingående balans', 'years.ib_sum' => 'Summa (ska vara 0)',
+    'years.ib_help' => 'Tillgångar anges positivt (debet) och skulder/eget kapital negativt (kredit). Summan måste bli noll.',
+
+    // Accounts
+    'accounts.sub' => 'Företagets kontoplan baserad på BAS. Kopplingen till momsdeklarationens rutor styr momsrapporten.',
+    'accounts.import_bas' => 'Komplettera med BAS', 'accounts.new' => 'Nytt konto', 'accounts.search' => 'Sök kontonummer eller namn…',
+    'accounts.number' => 'Konto', 'accounts.name' => 'Kontonamn', 'accounts.name_sv' => 'Namn (svenska)', 'accounts.name_en' => 'Namn (engelska)',
+    'accounts.vat_box' => 'Momsruta', 'accounts.class' => 'Kontoklass', 'accounts.account' => 'Konto', 'accounts.sru' => 'SRU-kod',
+    'accounts.active' => 'Aktivt', 'accounts.imported' => '{count} konton lades till från BAS.',
+    'accounts.class_1' => 'Tillgångar', 'accounts.class_2' => 'Eget kapital och skulder', 'accounts.class_3' => 'Rörelsens inkomster',
+    'accounts.class_4' => 'Material och varor', 'accounts.class_5' => 'Övriga externa kostnader', 'accounts.class_6' => 'Övriga externa kostnader',
+    'accounts.class_7' => 'Personal och avskrivningar', 'accounts.class_8' => 'Finansiella poster och resultat',
+
+    // Vouchers
+    'vouchers.new' => 'Ny verifikation', 'vouchers.drafts' => 'Utkast', 'vouchers.posted' => 'Bokförda', 'vouchers.status_draft' => 'Utkast',
+    'vouchers.status_posted' => 'Bokförd', 'vouchers.untitled' => '(utan beskrivning)', 'vouchers.none' => 'Inga verifikationer ännu.',
+    'vouchers.search' => 'Sök text, nummer (A12) eller konto…', 'vouchers.number' => 'Nr', 'vouchers.series' => 'Serie',
+    'vouchers.account' => 'Konto', 'vouchers.row_text' => 'Radtext', 'vouchers.debit' => 'Debet', 'vouchers.credit' => 'Kredit',
+    'vouchers.total' => 'Summa', 'vouchers.difference' => 'Differens', 'vouchers.description_ph' => 'T.ex. Inköp kontorsmaterial, Clas Ohlson',
+    'vouchers.post' => 'Bokför', 'vouchers.posted_flash' => 'Verifikation {number} är bokförd.', 'vouchers.copy' => 'Kopiera', 'vouchers.delete_draft' => 'Ta bort utkast',
+    'vouchers.reverse' => 'Rätta (motverifikation)', 'vouchers.save_and_new' => 'Ny verifikation', 'vouchers.attachments' => 'Underlag',
+    'vouchers.drop_here' => 'Släpp kvitton här eller klicka', 'vouchers.history' => 'Historik', 'vouchers.locked' => 'Låst period',
+    'vouchers.is_reversal_of' => 'Denna verifikation rättar', 'vouchers.was_reversed_by' => 'Denna verifikation är rättad av',
+    'vouchers.reversed' => 'Rättad', 'vouchers.confirm_delete' => 'Ta bort utkastet?',
+    'vouchers.confirm_reverse' => 'Skapa en motverifikation som nollställer denna?', 'vouchers.deleted' => 'Utkastet är borttaget.',
+    'vouchers.reversed_flash' => 'Motverifikation skapad.', 'vouchers.posted' => 'Bokförda',
+    'vouchers.source_api' => 'API', 'vouchers.source_sie_import' => 'SIE', 'vouchers.source_vat_settlement' => 'Moms', 'vouchers.source_reversal' => 'Rättelse',
+
+    // Editor (JS)
+    'editor.saving' => 'Sparar…', 'editor.saved' => 'Sparat', 'editor.save_failed' => 'Kunde inte spara', 'editor.not_saved_unbalanced' => 'Ej sparat – verifikationen måste balansera',
+    'editor.offline' => 'Ingen anslutning – försöker igen', 'editor.conflict' => 'Verifikationen ändrades i ett annat fönster. Ladda om sidan.',
+    'editor.post_confirm' => 'Bokför verifikationen? Den får ett löpnummer.', 'editor.posted_ok' => 'Bokförd som', 'editor.unknown_account' => 'Okänt konto',
+    'editor.upload_failed' => 'Uppladdningen misslyckades', 'editor.remove_attachment' => 'Ta bort bilagan?', 'editor.type_to_search' => 'Kontonummer eller namn',
+    'editor.no_match' => 'Inget konto matchar', 'editor.draft_autosave' => 'Sparas automatiskt', 'editor.readonly' => 'Skrivskyddad',
+    'editor.posted_autosave' => 'Bokförd verifikation: ändringar sparas automatiskt när den balanserar och loggas i historiken.',
+    'editor.balance' => 'Balansera', 'editor.balance_hint' => 'Lägg differensen på sista raden',
+
+    // Reports
+    'report.trial_balance' => 'Saldobalans', 'report.trial_balance_desc' => 'Ingående balans, periodens rörelser och utgående balans per konto.',
+    'report.ledger' => 'Huvudbok', 'report.ledger_desc' => 'Alla transaktioner per konto med löpande saldo.',
+    'report.journal' => 'Grundbok', 'report.journal_desc' => 'Verifikationer i registreringsordning.',
+    'report.income' => 'Resultaträkning', 'report.income_desc' => 'Intäkter och kostnader för perioden.',
+    'report.balance' => 'Balansräkning', 'report.balance_desc' => 'Tillgångar, eget kapital och skulder per datum.',
+    'report.vat_desc' => 'Momsdeklarationens rutor per period.', 'report.opening' => 'Ingående', 'report.closing' => 'Utgående',
+    'report.balance_col' => 'Saldo', 'report.accounts' => 'Konton', 'report.no_data' => 'Inga transaktioner för vald period.',
+    'report.printed' => 'Utskriven', 'report.registered' => 'reg.', 'report.as_of' => 'per', 'report.unclosed_result' => 'Beräknat resultat',
+    'report.operating_result' => 'Rörelseresultat', 'report.result_after_financial' => 'Resultat efter finansiella poster', 'report.net_result' => 'Årets resultat',
+    'report.side_assets' => 'Tillgångar', 'report.side_liabilities' => 'Eget kapital och skulder',
+    'report.total_assets' => 'Summa tillgångar', 'report.total_liabilities' => 'Summa eget kapital och skulder',
+    'report.balance_mismatch' => 'Balansräkningen balanserar inte (differens {diff}). Kontrollera ingående balanser.',
+    'report.g.net_sales' => 'Nettoomsättning', 'report.g.other_operating_income' => 'Övriga rörelseintäkter', 'report.g.goods' => 'Råvaror och förnödenheter / handelsvaror',
+    'report.g.other_external' => 'Övriga externa kostnader', 'report.g.personnel' => 'Personalkostnader', 'report.g.depreciation' => 'Avskrivningar',
+    'report.g.other_operating_expenses' => 'Övriga rörelsekostnader', 'report.g.financial' => 'Finansiella poster', 'report.g.appropriations' => 'Bokslutsdispositioner',
+    'report.g.tax' => 'Skatt', 'report.g.fixed_assets' => 'Anläggningstillgångar', 'report.g.current_assets' => 'Omsättningstillgångar',
+    'report.g.equity' => 'Eget kapital', 'report.g.untaxed_reserves' => 'Obeskattade reserver', 'report.g.provisions' => 'Avsättningar',
+    'report.g.long_term_liabilities' => 'Långfristiga skulder', 'report.g.short_term_liabilities' => 'Kortfristiga skulder',
+
+    // VAT
+    'vat.title' => 'Momsdeklaration', 'vat.sub' => 'Underlag till momsdeklarationen. Redovisningsperiod: {period}.', 'vat.box' => 'Ruta',
+    'vat.to_pay' => 'att betala', 'vat.to_receive' => 'att få tillbaka', 'vat.period' => 'Period', 'vat.due' => 'Sista dag',
+    'vat.period_month' => 'Månad', 'vat.period_quarter' => 'Kvartal', 'vat.period_year' => 'Helår', 'vat.quarter_short' => 'Kv',
+    'vat.settlement' => 'Momsredovisning', 'vat.settlement_desc' => 'Bokför avräkningen: momskontona nollas mot 2650 och öresavrundning mot 3740.',
+    'vat.lock_period' => 'Lås perioden efter bokföring', 'vat.create_settlement' => 'Bokför momsredovisning', 'vat.settled' => 'Momsredovisningen är bokförd.',
+    'vat.already_settled' => 'Perioden är redan redovisad.', 'vat.show_settlement' => 'Visa verifikationen', 'vat.confirm_settle' => 'Bokför momsredovisningen för perioden?',
+    'vat.skv_export_soon' => 'Export av momsdeklaration till Skatteverket (fil för e-tjänsten).', 'vat.accounts' => 'Konton i underlaget',
+    'vat.no_transactions' => 'Inga momstransaktioner i perioden.', 'vat.history' => 'Tidigare redovisningar',
+    'vat.section_A' => 'Momspliktig försäljning eller uttag exkl. moms', 'vat.section_B' => 'Utgående moms på försäljning eller uttag i ruta 05–08',
+    'vat.section_C' => 'Momspliktiga inköp vid omvänd skattskyldighet', 'vat.section_D' => 'Utgående moms på inköp i ruta 20–24',
+    'vat.section_E' => 'Försäljning m.m. som är undantagen från moms', 'vat.section_F' => 'Ingående moms', 'vat.section_G' => 'Moms att betala eller få tillbaka',
+    'vat.section_H' => 'Import', 'vat.section_I' => 'Utgående moms på import i ruta 50',
+    'vat.box_05' => 'Momspliktig försäljning som inte ingår i annan ruta nedan', 'vat.box_06' => 'Momspliktiga uttag', 'vat.box_07' => 'Beskattningsunderlag vid vinstmarginalbeskattning',
+    'vat.box_08' => 'Hyresinkomster vid frivillig skattskyldighet', 'vat.box_10' => 'Utgående moms 25 %', 'vat.box_11' => 'Utgående moms 12 %', 'vat.box_12' => 'Utgående moms 6 %',
+    'vat.box_20' => 'Inköp av varor från ett annat EU-land', 'vat.box_21' => 'Inköp av tjänster från ett annat EU-land enligt huvudregeln',
+    'vat.box_22' => 'Inköp av tjänster från ett land utanför EU', 'vat.box_23' => 'Inköp av varor i Sverige som köparen är skattskyldig för',
+    'vat.box_24' => 'Övriga inköp av tjänster', 'vat.box_30' => 'Utgående moms 25 %', 'vat.box_31' => 'Utgående moms 12 %', 'vat.box_32' => 'Utgående moms 6 %',
+    'vat.box_35' => 'Försäljning av varor till ett annat EU-land', 'vat.box_36' => 'Försäljning av varor utanför EU',
+    'vat.box_37' => 'Mellanmans inköp av varor vid trepartshandel', 'vat.box_38' => 'Mellanmans försäljning av varor vid trepartshandel',
+    'vat.box_39' => 'Försäljning av tjänster till näringsidkare i annat EU-land enligt huvudregeln', 'vat.box_40' => 'Övrig försäljning av tjänster omsatta utanför Sverige',
+    'vat.box_41' => 'Försäljning när köparen är skattskyldig i Sverige', 'vat.box_42' => 'Övrig försäljning m.m.', 'vat.box_48' => 'Ingående moms att dra av',
+    'vat.box_49' => 'Moms att betala eller få tillbaka', 'vat.box_50' => 'Beskattningsunderlag vid import',
+    'vat.box_60' => 'Utgående moms 25 %', 'vat.box_61' => 'Utgående moms 12 %', 'vat.box_62' => 'Utgående moms 6 %',
+
+    // SIE
+    'sie.sub' => 'SIE4 är standardformatet för att flytta bokföring mellan system och till revisorn.', 'sie.export' => 'Exportera SIE4',
+    'sie.export_desc' => 'Hela räkenskapsåret {from} – {to}: kontoplan, balanser och alla bokförda verifikationer.', 'sie.download' => 'Ladda ner SIE-fil',
+    'sie.import' => 'Importera SIE4', 'sie.import_desc' => 'Läser in ett räkenskapsår (#RAR 0) från t.ex. Fortnox eller Visma. Året måste sakna verifikationer.',
+    'sie.import_btn' => 'Importera', 'sie.owner_only' => 'Endast ägare kan importera.', 'sie.confirm_import' => 'Importera filen till detta företag?',
+    'sie.imported' => 'Importerat {year}: {vouchers} verifikationer, {opening_balances} ingående balanser.',
+
+    // API
+    'api.title' => 'API-nycklar', 'api.sub' => 'Låt andra system (t.ex. dina bokningssajter) skicka in verifikationer automatiskt.',
+    'api.new_key' => 'Din nya API-nyckel', 'api.copy_now' => 'Kopiera nyckeln nu. Den visas bara en gång.', 'api.keys' => 'Nycklar',
+    'api.none' => 'Inga API-nycklar ännu.', 'api.key' => 'Nyckel', 'api.access' => 'Behörighet', 'api.last_used' => 'Senast använd',
+    'api.read_write' => 'Läsa och bokföra', 'api.read_only' => 'Endast läsa', 'api.revoke' => 'Återkalla', 'api.revoked_badge' => 'Återkallad',
+    'api.revoked' => 'Nyckeln är återkallad.', 'api.confirm_revoke' => 'Återkalla nyckeln? System som använder den slutar fungera.',
+    'api.create' => 'Skapa nyckel', 'api.name_ph' => 'T.ex. Bokningssajten', 'api.allow_post' => 'Får skapa verifikationer', 'api.create_btn' => 'Skapa API-nyckel',
+    'api.name_required' => 'Ange ett namn för nyckeln.', 'api.docs' => 'Så här använder du API:et',
+    'api.docs_sub' => 'Skicka JSON med en Bearer-nyckel. Belopp anges i kronor. Konton måste finnas i kontoplanen.',
+    'api.docs_notes' => 'Sätt "post": false för att skapa ett utkast som granskas innan bokföring. Ett återförsök med samma source och external_id bokförs aldrig två gånger.',
+
+    // Admin
+    'admin.title' => 'Superadmin', 'admin.sub' => 'Alla företag och användare på plattformen.', 'admin.companies' => 'Företag', 'admin.users' => 'Användare',
+    'admin.vouchers' => 'Verifikationer', 'admin.storage' => 'Lagring', 'admin.active' => 'aktiva', 'admin.logins_7d' => 'inloggade senaste 7 dagarna',
+    'admin.last_30d' => 'senaste 30 dagarna', 'admin.members' => 'Användare', 'admin.last_activity' => 'Senaste aktivitet', 'admin.status' => 'Status',
+    'admin.suspended' => 'Spärrat', 'admin.enter' => 'Öppna', 'admin.suspend' => 'Spärra', 'admin.activate' => 'Aktivera',
+    'admin.confirm_status' => 'Ändra företagets status?', 'admin.super' => 'Superadmin', 'admin.make_super' => 'Gör till superadmin',
+    'admin.revoke_super' => 'Ta bort superadmin', 'admin.disable' => 'Inaktivera', 'admin.enable' => 'Aktivera', 'admin.confirm_admin' => 'Ändra superadmin-behörighet?',
+    'admin.activity' => 'Senaste händelser', 'admin.owner_email' => 'Ägarens e-post', 'admin.owner_email_ph' => 'Tomt = du blir ägare',
+    'admin.pending_migrations' => 'Databasen behöver uppdateras: {list}', 'admin.migrate' => 'Uppdatera databasen', 'admin.migrated' => '{count} uppdateringar kördes.',
+    'admin.auth0_missing' => 'Auth0 är inte konfigurerat. Endast utvecklingsinloggning fungerar.', 'admin.cannot_change_self' => 'Du kan inte ändra ditt eget konto här.',
+
+    // HTTP
+    'http.401' => 'Du behöver logga in', 'http.403' => 'Du saknar behörighet', 'http.404' => 'Sidan finns inte', 'http.405' => 'Metoden stöds inte',
+    'http.409' => 'Välj ett företag först', 'http.419' => 'Sidan har gått ut. Ladda om och försök igen.', 'http.500' => 'Något gick fel',
+
+    // Errors
+    'error.invalid_amount' => 'Ogiltigt belopp: {value}', 'error.invalid_date' => 'Ogiltigt datum.', 'error.invalid_series' => 'Okänd verifikationsserie.',
+    'error.unknown_account' => 'Konto {account} finns inte i kontoplanen (rad {row}).', 'error.too_many_rows' => 'För många rader.',
+    'error.description_required' => 'Ange en beskrivning.', 'error.row_missing_account' => 'Alla rader med belopp måste ha ett konto.',
+    'error.row_both_sides' => 'En rad kan inte ha både debet och kredit.', 'error.min_two_rows' => 'Minst två rader med belopp krävs.',
+    'error.unbalanced' => 'Debet och kredit balanserar inte.', 'error.zero_voucher' => 'Verifikationen saknar belopp.',
+    'error.no_year_for_date' => 'Det finns inget räkenskapsår för {date}. Skapa det under Räkenskapsår.', 'error.revision_conflict' => 'Verifikationen har ändrats i ett annat fönster. Ladda om sidan.',
+    'error.reversal_locked' => 'Rättade verifikationer och motverifikationer kan inte ändras.', 'error.posted_change_year' => 'En bokförd verifikation kan inte flyttas till ett annat räkenskapsår.',
+    'error.posted_change_series' => 'Serien kan inte ändras på en bokförd verifikation.', 'error.already_posted' => 'Verifikationen är redan bokförd.',
+    'error.reverse_only_posted' => 'Endast bokförda verifikationer kan rättas.', 'error.already_reversed' => 'Verifikationen är redan rättad.',
+    'error.delete_posted' => 'Bokförda verifikationer kan inte tas bort. Använd rättelse i stället.', 'error.period_locked' => 'Perioden är låst ({date}).',
+    'error.year_dates' => 'Ogiltiga datum för räkenskapsåret.', 'error.year_whole_months' => 'Räkenskapsåret måste börja den 1:a och sluta sista dagen i en månad.',
+    'error.year_too_long' => 'Ett räkenskapsår får vara högst 18 månader.', 'error.year_overlap' => 'Räkenskapsåret överlappar ett befintligt år.',
+    'error.no_year' => 'Räkenskapsåret saknas.', 'error.no_previous_year' => 'Det finns inget föregående räkenskapsår.',
+    'error.ib_balance_accounts_only' => 'Ingående balanser gäller endast balanskonton (1000–2999).', 'error.ib_unbalanced' => 'Ingående balanser måste summera till noll (differens {diff}).',
+    'error.lock_date' => 'Låsdatumet måste ligga inom räkenskapsåret.', 'error.lock_backwards' => 'En låsning kan inte flyttas bakåt.',
+    'error.lock_drafts' => 'Det finns {count} utkast i perioden. Bokför eller ta bort dem först.', 'error.account_number' => 'Kontonummer måste vara 1000–9999.',
+    'error.account_name' => 'Ange ett kontonamn.', 'error.vat_box' => 'Ogiltig momsruta.', 'error.company_name' => 'Ange företagsnamn.',
+    'error.org_nr' => 'Ogiltigt organisationsnummer.', 'error.email' => 'Ogiltig e-postadress.', 'error.role' => 'Ogiltig roll.',
+    'error.already_member' => 'Personen har redan tillgång.', 'error.not_found' => 'Hittades inte.', 'error.last_owner' => 'Företaget måste ha minst en ägare.',
+    'error.attachment_size' => 'Filen är tom eller större än 20 MB.', 'error.attachment_type' => 'Filtypen stöds inte (PDF, JPG, PNG, WEBP, HEIC).',
+    'error.attachment_posted' => 'Underlag på bokförda verifikationer ska sparas och kan inte tas bort.',
+    'error.vat_already_settled' => 'Perioden är redan momsredovisad.', 'error.vat_nothing_to_settle' => 'Det finns ingen moms att redovisa i perioden.',
+    'error.sie_invalid' => 'Ogiltig SIE-fil ({detail}).', 'error.sie_year_mismatch' => 'Räkenskapsåret i filen stämmer inte med ett befintligt år.',
+    'error.sie_year_not_empty' => 'Räkenskapsåret har redan verifikationer.',
+];
+$months = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+foreach ($months as $i => $m) {
+    $t['month.' . ($i + 1)] = ucfirst($m);
+    $t['month.short.' . ($i + 1)] = ucfirst(substr($m, 0, 3));
+}
+return $t;

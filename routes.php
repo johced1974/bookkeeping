@@ -1,0 +1,98 @@
+<?php
+declare(strict_types=1);
+
+use App\Controllers\AccountController as Acc;
+use App\Controllers\AdminController as Admin;
+use App\Controllers\ApiController as Api;
+use App\Controllers\AuthController as AuthC;
+use App\Controllers\CompanyController as Co;
+use App\Controllers\DashboardController as Dash;
+use App\Controllers\ReportController as Rep;
+use App\Controllers\SieController as Sie;
+use App\Controllers\VoucherController as V;
+use App\Controllers\YearController as Y;
+use App\Core\Router;
+
+$r = new Router();
+
+$r->get('/login', [AuthC::class, 'loginPage']);
+$r->get('/login/auth0', [AuthC::class, 'auth0Redirect']);
+$r->get('/callback', [AuthC::class, 'callback']);
+$r->post('/login/dev', [AuthC::class, 'devLogin']);
+$r->post('/logout', [AuthC::class, 'logout']);
+$r->post('/locale', [AuthC::class, 'setLocale']);
+
+$r->get('/', [Dash::class, 'index']);
+$r->post('/year/select', [Dash::class, 'selectYear']);
+
+$r->get('/companies', [Co::class, 'list']);
+$r->post('/companies/switch', [Co::class, 'switch']);
+$r->get('/companies/new', [Co::class, 'create']);
+$r->post('/companies', [Co::class, 'store']);
+$r->get('/company', [Co::class, 'edit']);
+$r->post('/company', [Co::class, 'update']);
+$r->get('/company/members', [Co::class, 'members']);
+$r->post('/company/members', [Co::class, 'invite']);
+$r->post('/company/members/{id}/role', [Co::class, 'role']);
+$r->post('/company/members/{id}/remove', [Co::class, 'remove']);
+$r->get('/company/audit', [Co::class, 'audit']);
+
+$r->get('/years', [Y::class, 'index']);
+$r->post('/years', [Y::class, 'store']);
+$r->post('/years/next', [Y::class, 'next']);
+$r->post('/years/{id}/lock', [Y::class, 'lock']);
+$r->post('/years/{id}/close', [Y::class, 'close']);
+$r->post('/years/{id}/carry-over', [Y::class, 'carryOver']);
+$r->get('/years/{id}/opening', [Y::class, 'opening']);
+$r->post('/years/{id}/opening', [Y::class, 'saveOpening']);
+
+$r->get('/accounts', [Acc::class, 'index']);
+$r->post('/accounts', [Acc::class, 'save']);
+$r->post('/accounts/import-bas', [Acc::class, 'importBas']);
+
+$r->get('/vouchers', [V::class, 'index']);
+$r->get('/vouchers/new', [V::class, 'create']);
+$r->get('/vouchers/{id}', [V::class, 'edit']);
+$r->post('/vouchers/{id}/delete', [V::class, 'delete']);
+$r->post('/vouchers/{id}/reverse', [V::class, 'reverse']);
+$r->post('/vouchers/{id}/copy', [V::class, 'copy']);
+$r->post('/api/vouchers', [V::class, 'apiCreate']);
+$r->post('/api/vouchers/{id}', [V::class, 'apiSave']);
+$r->post('/api/vouchers/{id}/post', [V::class, 'apiPost']);
+$r->post('/api/vouchers/{id}/attachments', [V::class, 'upload']);
+$r->get('/attachments/{id}', [V::class, 'attachment']);
+$r->post('/api/attachments/{id}/delete', [V::class, 'deleteAttachment']);
+
+$r->get('/reports', [Rep::class, 'index']);
+$r->get('/reports/vat', [Rep::class, 'vat']);
+$r->post('/reports/vat/settle', [Rep::class, 'settleVat']);
+$r->get('/reports/trial-balance', [Rep::class, 'trialBalance']);
+$r->get('/reports/ledger', [Rep::class, 'ledger']);
+$r->get('/reports/journal', [Rep::class, 'journal']);
+$r->get('/reports/income', [Rep::class, 'income']);
+$r->get('/reports/balance', [Rep::class, 'balance']);
+
+$r->get('/sie', [Sie::class, 'index']);
+$r->get('/sie/export', [Sie::class, 'export']);
+$r->post('/sie/import', [Sie::class, 'import']);
+
+$r->get('/company/api', [Api::class, 'keys']);
+$r->post('/company/api', [Api::class, 'createKey']);
+$r->post('/company/api/{id}/revoke', [Api::class, 'revokeKey']);
+
+// External REST API (Bearer API key, no CSRF)
+$r->get('/api/v1/company', [Api::class, 'company']);
+$r->get('/api/v1/accounts', [Api::class, 'accounts']);
+$r->post('/api/v1/vouchers', [Api::class, 'createVoucher']);
+$r->get('/api/v1/vouchers', [Api::class, 'findVoucher']);
+$r->get('/api/v1/vouchers/{id}', [Api::class, 'getVoucher']);
+
+$r->get('/admin', [Admin::class, 'index']);
+$r->post('/admin/tenants', [Admin::class, 'createTenant']);
+$r->post('/admin/tenants/{id}/status', [Admin::class, 'tenantStatus']);
+$r->post('/admin/tenants/{id}/enter', [Admin::class, 'enterTenant']);
+$r->post('/admin/users/{id}/toggle-admin', [Admin::class, 'toggleAdmin']);
+$r->post('/admin/users/{id}/toggle-active', [Admin::class, 'toggleActive']);
+$r->post('/admin/migrate', [Admin::class, 'migrate']);
+
+return $r;

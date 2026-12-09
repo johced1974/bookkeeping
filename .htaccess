@@ -1,0 +1,25 @@
+# Cass Bookkeeping — Apache config (one.com). Deploy this folder to <webroot>/bookkeeping/
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Static assets are served directly
+    RewriteRule ^assets/ - [L]
+    # Everything else goes to the front controller (this also hides src/, config.php, storage/ ...)
+    RewriteCond %{REQUEST_URI} !/index\.php$
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
+
+# Never serve these directly, even if rewriting is off
+<FilesMatch "^(config(\.example)?\.php|bootstrap\.php|routes\.php|composer\.(json|lock)|.*\.(sql|md|log|sh))$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+</IfModule>
+
+php_value upload_max_filesize 20M
+php_value post_max_size 24M
