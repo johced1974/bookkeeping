@@ -280,6 +280,7 @@ $t += [
 $t += ['vouchers.prev' => 'Föregående', 'vouchers.next' => 'Nästa', 'vouchers.browse' => 'Bläddra bland verifikationer'];
 $t += [
     'editor.dup_file' => 'Det här underlaget finns redan på en annan verifikation:', 'editor.dup_amount' => 'Möjlig dubblett: nästan samma belopp och datum som',
+    'nav.menu' => 'Meny', 'editor.take_photo' => 'Ta foto', 'editor.cam_flash_on' => 'Blixt på', 'editor.cam_flash_off' => 'Blixt av', 'editor.cam_no_flash' => 'Webbläsaren kan inte styra blixten här.', 'editor.cam_use_native' => 'Använd telefonens kamera (välj blixt där)', 'editor.cam_failed' => 'Kameran kunde inte startas.', 'editor.row_text_ph' => 'Radtext', 'editor.debit_ph' => 'Debet', 'editor.credit_ph' => 'Kredit',
     'editor.dup_continue' => 'Fortsätt ändå', 'editor.dup_cancel' => 'Avbryt och ta bort underlaget', 'editor.dup_removed' => 'Underlaget togs bort.',
 ];
 return $t;

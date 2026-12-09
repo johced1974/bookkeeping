@@ -260,6 +260,7 @@ $t += [
 $t += ['vouchers.prev' => 'Previous', 'vouchers.next' => 'Next', 'vouchers.browse' => 'Browse vouchers'];
 $t += [
     'editor.dup_file' => 'This receipt is already attached to another voucher:', 'editor.dup_amount' => 'Possible duplicate: about the same amount and date as',
+    'nav.menu' => 'Menu', 'editor.take_photo' => 'Take photo', 'editor.cam_flash_on' => 'Flash on', 'editor.cam_flash_off' => 'Flash off', 'editor.cam_no_flash' => 'This browser cannot control the flash here.', 'editor.cam_use_native' => 'Use the phone\'s camera app (choose flash there)', 'editor.cam_failed' => 'Could not start the camera.', 'editor.row_text_ph' => 'Row text', 'editor.debit_ph' => 'Debit', 'editor.credit_ph' => 'Credit',
     'editor.dup_continue' => 'Continue anyway', 'editor.dup_cancel' => 'Cancel and remove the receipt', 'editor.dup_removed' => 'The receipt was removed.',
 ];
 return $t;

@@ -22,7 +22,7 @@ $state = [
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
-foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised', 'dup_file', 'dup_amount', 'dup_continue', 'dup_cancel', 'dup_removed'] as $k) {
+foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised', 'dup_file', 'dup_amount', 'dup_continue', 'dup_cancel', 'dup_removed', 'take_photo', 'cam_flash_on', 'cam_flash_off', 'cam_failed', 'row_text_ph', 'debit_ph', 'credit_ph'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
 ?>
@@ -129,6 +129,12 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <small class="muted">PDF, JPG, PNG · max 20 MB</small>
           <?php if (App\Services\ReceiptAiService::enabled() && !$readonly): ?><small class="ai-hint">✨ <?= e(t('editor.ai_hint')) ?></small><?php endif; ?>
         </div>
+        <?php if (!$readonly): ?>
+        <div class="cam-row">
+          <button type="button" class="btn btn-ghost btn-block" data-camera>📷 <?= e(t('editor.take_photo')) ?></button>
+          <input type="file" accept="image/*" capture="environment" hidden data-camera-native>
+        </div>
+        <?php endif; ?>
         <ul class="att-list" data-attachments></ul>
       </section>
       <?php if ($history): ?>
@@ -147,6 +153,16 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
   </div>
 </div>
 <?php if (!$readonly): ?>
+<dialog id="camera-dialog" class="dialog cam-dialog">
+  <div class="cam-view"><video playsinline muted autoplay data-cam-video></video><div class="cam-frame"></div><div class="cam-msg" data-cam-msg hidden></div></div>
+  <div class="cam-controls">
+    <button type="button" class="btn btn-ghost btn-sm" data-cam-close><?= e(t('editor.cancel')) ?></button>
+    <button type="button" class="cam-shutter" data-cam-shoot aria-label="<?= e(t('editor.take_photo')) ?>"></button>
+    <button type="button" class="btn btn-ghost btn-sm cam-torch" data-cam-torch hidden>⚡ <span data-cam-torch-label></span></button>
+    <span class="cam-spacer" data-cam-spacer></span>
+  </div>
+  <p class="cam-native muted small"><span data-cam-noflash hidden><?= e(t('editor.cam_no_flash')) ?> </span><button type="button" class="link-btn" data-cam-native><?= e(t('editor.cam_use_native')) ?></button></p>
+</dialog>
 <dialog id="account-dialog" class="dialog">
   <form method="dialog" class="stack" data-account-form>
     <h2><?= e(t('editor.create_account_title')) ?></h2>

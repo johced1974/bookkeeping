@@ -107,9 +107,9 @@
   function rowHtml() {
     return `<td class="col-acc"><input class="acc" data-k="account" inputmode="numeric" autocomplete="off" placeholder="····"></td>
       <td class="col-name"><div class="acc-name"></div></td>
-      <td class="col-text"><input data-k="description" autocomplete="off"></td>
-      <td class="col-amt"><input class="amt" data-k="debit" inputmode="decimal" autocomplete="off"></td>
-      <td class="col-amt"><input class="amt" data-k="credit" inputmode="decimal" autocomplete="off"></td>
+      <td class="col-text"><input data-k="description" autocomplete="off" placeholder="${L.row_text_ph}"></td>
+      <td class="col-amt"><input class="amt" data-k="debit" inputmode="decimal" autocomplete="off" placeholder="${L.debit_ph}"></td>
+      <td class="col-amt"><input class="amt" data-k="credit" inputmode="decimal" autocomplete="off" placeholder="${L.credit_ph}"></td>
       <td class="col-x">${ro ? '' : '<button type="button" class="row-x" tabindex="-1" title="×">×</button>'}</td>`;
   }
 
@@ -656,10 +656,75 @@
     dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); upload(Array.from(e.dataTransfer.files)); });
   } else if (dz) { dz.classList.add('disabled'); }
 
+  // ---------- Camera ----------
+  // iOS Safari cannot switch the torch from a web page, so there we open the
+  // phone's own camera (capture=environment), where the user picks the flash.
+  // Elsewhere we show an in-app camera with a flash (torch) toggle, on by default.
+  const camBtn = $('[data-camera]', root), camNative = $('[data-camera-native]', root), camDlg = document.getElementById('camera-dialog');
+  if (camBtn && camNative && !ro) {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const video = $('[data-cam-video]', camDlg), msg = $('[data-cam-msg]', camDlg);
+    const torchBtn = $('[data-cam-torch]', camDlg), torchLbl = $('[data-cam-torch-label]', camDlg);
+    let stream = null, track = null, torchOn = false;
+    const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; track = null; video.srcObject = null; };
+    const setTorch = async (on) => {
+      try { await track.applyConstraints({ advanced: [{ torch: on }] }); torchOn = on; } catch (_) { torchOn = false; }
+      torchLbl.textContent = torchOn ? L.cam_flash_on : L.cam_flash_off;
+      torchBtn.classList.toggle('on', torchOn);
+    };
+    const openNative = () => { if (camDlg.open) camDlg.close(); camNative.click(); };
+    camNative.addEventListener('change', () => { upload(Array.from(camNative.files)); camNative.value = ''; });
+    camBtn.addEventListener('click', async () => {
+      if (isIOS || !navigator.mediaDevices?.getUserMedia || !camDlg?.showModal) { camNative.click(); return; }
+      msg.hidden = true; torchBtn.hidden = true; $('[data-cam-noflash]', camDlg).hidden = true; $('[data-cam-spacer]', camDlg).hidden = false;
+      camDlg.showModal();
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+        video.srcObject = stream; track = stream.getVideoTracks()[0];
+        await video.play().catch(() => {});
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.torch) { torchBtn.hidden = false; $('[data-cam-spacer]', camDlg).hidden = true; await setTorch(true); }
+        else $('[data-cam-noflash]', camDlg).hidden = false;
+      } catch (e) {
+        msg.hidden = false; msg.textContent = L.cam_failed + ' ' + (e.message || '');
+      }
+    });
+    torchBtn.addEventListener('click', () => track && setTorch(!torchOn));
+    $('[data-cam-native]', camDlg).addEventListener('click', openNative);
+    $('[data-cam-close]', camDlg).addEventListener('click', () => camDlg.close());
+    camDlg.addEventListener('close', stop);
+    $('[data-cam-shoot]', camDlg).addEventListener('click', () => {
+      if (!track || !video.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext('2d').drawImage(video, 0, 0);
+      c.toBlob((blob) => {
+        camDlg.close();
+        if (!blob) return;
+        const ts = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+        upload([new File([blob], 'kvitto-' + ts + '.jpg', { type: 'image/jpeg' })]);
+      }, 'image/jpeg', 0.9);
+    });
+  }
+
   // Init
   (state.rows.length ? state.rows : []).forEach((r) => addRow(r));
   ensureTrailingRow();
   totals();
   lastSent = JSON.stringify([state.date, state.series, state.description, payload().rows]);
   if (!state.id && !ro) $('[data-f=description]', root).focus();
+})();
+
+// ---------- Responsive shell: menu drawer + scrollable tables ----------
+(function () {
+  const body = document.body, toggle = document.querySelector('[data-nav-toggle]');
+  const set = (open) => { body.classList.toggle('nav-open', open); toggle?.setAttribute('aria-expanded', open ? 'true' : 'false'); };
+  toggle?.addEventListener('click', () => set(!body.classList.contains('nav-open')));
+  document.querySelector('[data-nav-close]')?.addEventListener('click', () => set(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') set(false); });
+  document.querySelectorAll('table.table').forEach((t) => {
+    if (t.parentElement.classList.contains('table-scroll')) return;
+    const w = document.createElement('div'); w.className = 'table-scroll';
+    t.before(w); w.appendChild(t);
+  });
 })();

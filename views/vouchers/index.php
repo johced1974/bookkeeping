@@ -27,13 +27,13 @@ $keep = array_filter(['sort' => $filter['sort'] !== 'number' ? $filter['sort'] :
     <div class="empty"><div class="empty-ico">🧾</div><p class="muted"><?= e(t('vouchers.none')) ?></p><?php if (App\Core\Tenant::canWrite()): ?><a class="btn btn-primary" href="<?= e(url('vouchers/new')) ?>"><?= e(t('vouchers.new')) ?></a><?php endif; ?></div>
   <?php else: ?>
   <table class="table table-hover">
-    <thead><tr><?= $sortTh('number', t('vouchers.number')) ?><?= $sortTh('date', t('common.date')) ?><?= $sortTh('description', t('common.description')) ?><?= $sortTh('amount', t('common.amount'), 'right') ?><th></th></tr></thead>
+    <thead><tr><?= $sortTh('number', t('vouchers.number')) ?><?= $sortTh('date', t('common.date'), 'col-date') ?><?= $sortTh('description', t('common.description')) ?><?= $sortTh('amount', t('common.amount'), 'right') ?><th></th></tr></thead>
     <tbody>
     <?php foreach ($vouchers as $v): ?>
       <tr class="clickable" data-href="<?= e(url('vouchers/' . $v['id'])) ?>">
         <td><?php if ($v['status'] === 'draft'): ?><span class="badge badge-draft"><?= e(t('vouchers.status_draft')) ?></span><?php else: ?><span class="vnum"><?= e($v['series'] . $v['number']) ?></span><?php endif; ?></td>
-        <td class="nowrap"><?= e($v['voucher_date']) ?></td>
-        <td><a href="<?= e(url('vouchers/' . $v['id'])) ?>"><?= e($v['description'] ?: t('vouchers.untitled')) ?></a>
+        <td class="nowrap col-date"><?= e($v['voucher_date']) ?></td>
+        <td><a href="<?= e(url('vouchers/' . $v['id'])) ?>"><?= e($v['description'] ?: t('vouchers.untitled')) ?></a><small class="m-only muted"><?= e($v['voucher_date']) ?></small>
           <?php if ($v['source'] !== 'manual'): ?><span class="badge badge-blue small"><?= e(t('vouchers.source_' . $v['source'])) ?></span><?php endif; ?>
           <?php if ($v['reversed_by_voucher_id']): ?><span class="badge badge-warn small"><?= e(t('vouchers.reversed')) ?></span><?php endif; ?></td>
         <td class="right mono"><?= e(money((int) $v['total_debit'])) ?><?php if ((int) $v['total_debit'] !== (int) $v['total_credit']): ?> <span class="badge badge-danger small">≠</span><?php endif; ?></td>

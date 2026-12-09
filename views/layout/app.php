@@ -69,12 +69,15 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
         <button name="locale" value="sv" class="<?= I18n::locale() === 'sv' ? 'on' : '' ?>">SV</button>
         <button name="locale" value="en" class="<?= I18n::locale() === 'en' ? 'on' : '' ?>">EN</button>
       </form>
+      <?php if ($user): ?><form method="post" action="<?= e(url('logout')) ?>" class="side-logout"><?= csrf_field() ?><span class="avatar"><?= e(mb_strtoupper(mb_substr($user['name'] ?? '?', 0, 1))) ?></span><span class="side-user"><?= e($user['name'] ?? '') ?></span><button class="btn btn-ghost btn-sm"><?= e(t('auth.logout')) ?></button></form><?php endif; ?>
     </div>
   </aside>
+  <div class="nav-backdrop" data-nav-close></div>
 
   <div class="main">
     <header class="topbar">
       <div class="topbar-left">
+        <button type="button" class="nav-toggle" data-nav-toggle aria-label="<?= e(t('nav.menu')) ?>" aria-expanded="false"><span></span><span></span><span></span></button>
         <?php if ($tenant): ?>
         <a class="company-chip" href="<?= e(url('companies')) ?>" title="<?= e(t('nav.switch_company')) ?>">
           <span class="avatar avatar-co"><?= e(mb_strtoupper(mb_substr($tenant['name'], 0, 1))) ?></span>
@@ -96,12 +99,12 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       </div>
       <div class="topbar-right">
         <?php if ($tenant && Tenant::canWrite()): ?>
-          <a class="btn btn-primary" href="<?= e(url('vouchers/new')) ?>"><i class="ico ico-plus"></i><?= e(t('vouchers.new')) ?></a>
+          <a class="btn btn-primary btn-new" href="<?= e(url('vouchers/new')) ?>" title="<?= e(t('vouchers.new')) ?>"><i class="ico ico-plus"></i><span><?= e(t('vouchers.new')) ?></span></a>
         <?php endif; ?>
         <div class="user-menu">
-          <span class="avatar"><?= e(mb_strtoupper(mb_substr($user['name'] ?? '?', 0, 1))) ?></span>
+          <span class="avatar user-avatar"><?= e(mb_strtoupper(mb_substr($user['name'] ?? '?', 0, 1))) ?></span>
           <span class="user-name"><?= e($user['name'] ?? '') ?></span>
-          <form method="post" action="<?= e(url('logout')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" title="<?= e(t('auth.logout')) ?>"><?= e(t('auth.logout')) ?></button></form>
+          <form method="post" action="<?= e(url('logout')) ?>" class="top-logout"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" title="<?= e(t('auth.logout')) ?>"><?= e(t('auth.logout')) ?></button></form>
         </div>
       </div>
     </header>
