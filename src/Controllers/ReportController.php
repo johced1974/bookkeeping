@@ -112,9 +112,18 @@ final class ReportController extends Controller
     private function columns(Request $r, array $year, string $from, string $to): array
     {
         $all = FiscalYearService::all(Tenant::id());
-        $picked = $r->input('cmp');
-        if ($picked === null) {
+        // cmp_set marks a submitted "Jämför med" form, so unticking every year means "no comparison".
+        // Without it (first visit, links, old URLs) the previous year is shown by default.
+        $picked = array_filter((array) ($r->input('cmp') ?? []), fn ($v) => $v !== '');
+        if (!$picked && $r->input('cmp_set') === null) {
             $prev = FiscalYearService::previous(Tenant::id(), $year);
+            if (!$prev) {
+                foreach ($all as $y) {
+                    if ($y['end_date'] < $year['start_date'] && (!$prev || $y['end_date'] > $prev['end_date'])) {
+                        $prev = $y;
+                    }
+                }
+            }
             $ids = $prev ? [(int) $prev['id']] : [];
         } else {
             $ids = array_map('intval', array_filter((array) $picked, fn ($v) => $v !== ''));

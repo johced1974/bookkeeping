@@ -6,7 +6,7 @@ ob_start();
 if ($others): ?>
   <div class="cmp-years">
     <span class="cmp-label"><?= e(t('report.compare')) ?></span>
-    <input type="hidden" name="cmp[]" value="">
+    <input type="hidden" name="cmp_set" value="1">
     <?php foreach ($others as $y): ?>
       <label class="cmp-pill"><input type="checkbox" name="cmp[]" value="<?= (int) $y['id'] ?>" <?= in_array((int) $y['id'], $cmpIds, true) ? 'checked' : '' ?> onchange="this.form.submit()"><span><?= e($yl($y)) ?></span></label>
     <?php endforeach; ?>
