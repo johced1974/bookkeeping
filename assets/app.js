@@ -29,6 +29,14 @@
   };
 
   // ---------- Generic behaviours ----------
+  // Quick text filter for admin tables: <input data-table-filter="#table-id">
+  document.addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-table-filter]');
+    if (!inp) return;
+    const q = inp.value.trim().toLowerCase();
+    $$(inp.dataset.tableFilter + ' tbody tr').forEach((tr) => { tr.hidden = q !== '' && !tr.textContent.toLowerCase().includes(q); });
+  });
+
   document.addEventListener('submit', (e) => {
     const f = e.target.closest('form[data-confirm]');
     if (f && !confirm(f.dataset.confirm)) e.preventDefault();
