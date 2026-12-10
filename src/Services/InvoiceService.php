@@ -731,7 +731,7 @@ final class InvoiceService
         $bcc = $s['email_bcc_self'] && filter_var($tenant['email'], FILTER_VALIDATE_EMAIL) ? [$tenant['email']] : [];
         MailService::send(
             $recipients,
-            mb_substr(trim($subject), 0, 255) ?: 'Faktura ' . $inv['number'],
+            mb_substr((!empty($tenant['is_test']) ? '[TEST] ' : '') . (trim($subject) ?: 'Faktura ' . $inv['number']), 0, 255),
             $body,
             [['name' => InvoicePdfService::filename($inv), 'content' => InvoicePdfService::render($tenantId, $inv), 'mime' => 'application/pdf']],
             $tenant['name'],

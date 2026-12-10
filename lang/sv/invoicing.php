@@ -70,7 +70,7 @@ return [
 
     // PDF (in the customer's language)
     'inv.pdf_title' => 'FAKTURA', 'inv.pdf_credit_title' => 'KREDITFAKTURA', 'inv.pdf_number' => 'Fakturanummer', 'inv.pdf_draft' => 'UTKAST – EJ GILTIG FAKTURA',
-    'inv.pdf_bill_to' => 'Faktureras', 'inv.pdf_date' => 'Fakturadatum', 'inv.pdf_due' => 'Förfallodatum', 'inv.pdf_terms' => 'Betalningsvillkor', 'inv.pdf_days' => 'dagar',
+    'inv.pdf_test' => 'TESTFAKTURA – EJ GILTIG', 'inv.pdf_bill_to' => 'Faktureras', 'inv.pdf_date' => 'Fakturadatum', 'inv.pdf_due' => 'Förfallodatum', 'inv.pdf_terms' => 'Betalningsvillkor', 'inv.pdf_days' => 'dagar',
     'inv.pdf_delivery' => 'Leveransdatum', 'inv.pdf_customer_no' => 'Kundnummer', 'inv.pdf_our_ref' => 'Vår referens', 'inv.pdf_their_ref' => 'Er referens',
     'inv.pdf_description' => 'Beskrivning', 'inv.pdf_qty' => 'Antal', 'inv.pdf_unit' => 'Enhet', 'inv.pdf_price' => 'À-pris', 'inv.pdf_vat' => 'Moms', 'inv.pdf_amount' => 'Belopp',
     'inv.pdf_net' => 'Summa exkl. moms', 'inv.pdf_vat_line' => 'Moms {rate} % (på {base})', 'inv.pdf_rounding' => 'Öresavrundning', 'inv.pdf_total' => 'Att betala', 'inv.pdf_total_credit' => 'Att kreditera',

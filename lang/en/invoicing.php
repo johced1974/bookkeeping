@@ -69,7 +69,7 @@ return [
     'inv.error_mail_not_configured' => 'E-mail is not configured on the server.', 'inv.error_logo' => 'The logo must be PNG or JPG and at most 2 MB.',
 
     'inv.pdf_title' => 'INVOICE', 'inv.pdf_credit_title' => 'CREDIT NOTE', 'inv.pdf_number' => 'Invoice number', 'inv.pdf_draft' => 'DRAFT – NOT A VALID INVOICE',
-    'inv.pdf_bill_to' => 'Bill to', 'inv.pdf_date' => 'Invoice date', 'inv.pdf_due' => 'Due date', 'inv.pdf_terms' => 'Payment terms', 'inv.pdf_days' => 'days',
+    'inv.pdf_test' => 'TEST INVOICE – NOT VALID', 'inv.pdf_bill_to' => 'Bill to', 'inv.pdf_date' => 'Invoice date', 'inv.pdf_due' => 'Due date', 'inv.pdf_terms' => 'Payment terms', 'inv.pdf_days' => 'days',
     'inv.pdf_delivery' => 'Delivery date', 'inv.pdf_customer_no' => 'Customer no.', 'inv.pdf_our_ref' => 'Our reference', 'inv.pdf_their_ref' => 'Your reference',
     'inv.pdf_description' => 'Description', 'inv.pdf_qty' => 'Qty', 'inv.pdf_unit' => 'Unit', 'inv.pdf_price' => 'Unit price', 'inv.pdf_vat' => 'VAT', 'inv.pdf_amount' => 'Amount',
     'inv.pdf_net' => 'Total excl. VAT', 'inv.pdf_vat_line' => 'VAT {rate}% (on {base})', 'inv.pdf_rounding' => 'Rounding', 'inv.pdf_total' => 'Total due', 'inv.pdf_total_credit' => 'Total credited',

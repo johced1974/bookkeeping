@@ -22,6 +22,7 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
   .doc-title { font-size: 22pt; font-weight: bold; color: #4f46e5; text-align: right; letter-spacing: 1px; }
   .doc-sub { text-align: right; color: #64748b; margin-top: 2px; }
   .draft { color: #b45309; font-weight: bold; text-align: right; }
+  .test-mark { position: fixed; top: 300px; left: 0; right: 0; text-align: center; font-size: 64pt; font-weight: bold; color: rgba(245,158,11,.14); transform: rotate(-28deg); }
   .box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; background: #f8fafc; }
   .lbl { color: #64748b; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .5px; }
   .meta td { padding: 2px 0; }
@@ -64,6 +65,7 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
 <body<?= !empty($downloadUrl) ? ' class="has-bar"' : '' ?>>
 <?php if (!empty($downloadUrl)): ?><div class="dl-bar"><span><?= e($tenant['name']) ?> · <?= e(t($isCredit ? 'inv.pdf_credit_title' : 'inv.pdf_title')) ?> <?= e($inv['number']) ?></span><a href="<?= e($downloadUrl) ?>">⬇ <?= e(t('inv.download_pdf')) ?></a></div><?php endif; ?>
 <div class="band"></div>
+<?php if (!empty($tenant['is_test'])): ?><div class="test-mark">TEST</div><?php endif; ?>
 <?php if (empty($screen)): ?><div class="foot">
   <table><tr>
     <td style="width:30%"><b><?= e($tenant['name']) ?></b><br><?= nl2br(e(implode("\n", $addr))) ?></td>
@@ -81,6 +83,7 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
     <div class="doc-title"><?= e(t($isCredit ? 'inv.pdf_credit_title' : 'inv.pdf_title')) ?></div>
     <div class="doc-sub"><?= e(t('inv.pdf_number')) ?> <b><?= e($inv['number'] ?: '—') ?></b></div>
     <?php if ($inv['status'] === 'draft'): ?><div class="draft"><?= e(t('inv.pdf_draft')) ?></div><?php endif; ?>
+    <?php if (!empty($tenant['is_test'])): ?><div class="draft"><?= e(t('inv.pdf_test')) ?></div><?php endif; ?>
   </td>
 </tr></table>
 
