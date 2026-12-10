@@ -27,6 +27,15 @@ foreach ($monthly as $m) { $maxBar = max($maxBar, abs((int) $m['revenue']), abs(
 </a>
 <?php endif; ?>
 
+<?php if (!empty($unmatched)): ?>
+<link rel="stylesheet" href="<?= e(asset('supplier.css')) ?>">
+<a class="sinv-alert" href="<?= e(url('unmatched')) ?>">
+  <span class="sinv-alert-ico">🔗</span>
+  <span class="sinv-alert-text"><strong><?= e(t('dashboard.unmatched', ['n' => $unmatched])) ?></strong></span>
+  <span class="sinv-alert-go"><?= e(t('dashboard.unmatched_show')) ?> →</span>
+</a>
+<?php endif; ?>
+
 <div class="kpis">
   <div class="kpi kpi-blue">
     <div class="kpi-label"><?= e(t('dashboard.revenue')) ?></div>

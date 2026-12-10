@@ -573,6 +573,48 @@ final class InvoiceService
         return array_filter($out, fn ($v) => $v !== 0);
     }
 
+    /**
+     * Record that an already booked verifikat pays (part of) an invoice, without booking anything new.
+     * Used when a payment was booked on 1510 by hand and is linked to the invoice afterwards. Returns the payment id.
+     */
+    public static function attachPayment(int $tenantId, int $id, string $date, int $amountOre, int $voucherId, ?int $account, string $note = ''): int
+    {
+        return Db::transaction(function () use ($tenantId, $id, $date, $amountOre, $voucherId, $account, $note) {
+            $inv = Db::one('SELECT * FROM bookkeeping_invoices WHERE tenant_id = ? AND id = ? FOR UPDATE', [$tenantId, $id]);
+            if (!$inv) {
+                throw new HttpException(404);
+            }
+            if ($inv['status'] !== 'issued') {
+                throw new ValidationException($inv['status'] === 'paid' ? 'inv.error_already_paid' : 'inv.error_not_issued');
+            }
+            $remaining = self::remaining($inv);
+            if ($amountOre <= 0 || $amountOre > $remaining) {
+                throw new ValidationException('inv.error_payment_amount', ['max' => Money::format($remaining)]);
+            }
+            $pid = Db::insert('bookkeeping_invoice_payments', [
+                'invoice_id' => $id, 'tenant_id' => $tenantId, 'pay_date' => $date, 'amount_ore' => $amountOre,
+                'account_number' => $account, 'voucher_id' => $voucherId, 'note' => mb_substr($note, 0, 255), 'created_by' => Auth::id(),
+            ]);
+            self::applyPaid($tenantId, $id, $amountOre);
+            Audit::log($tenantId, 'invoice', $id, 'payment', null, ['date' => $date, 'amount_ore' => $amountOre, 'voucher_id' => $voucherId, 'linked' => true]);
+            return $pid;
+        });
+    }
+
+    /** Remove a payment record (the verifikat is handled by the caller); the invoice is open again. */
+    public static function detachPayment(int $tenantId, int $paymentId): void
+    {
+        Db::transaction(function () use ($tenantId, $paymentId) {
+            $p = Db::one('SELECT * FROM bookkeeping_invoice_payments WHERE tenant_id = ? AND id = ?', [$tenantId, $paymentId]);
+            if (!$p) {
+                return;
+            }
+            Db::run('DELETE FROM bookkeeping_invoice_payments WHERE id = ?', [$paymentId]);
+            Db::run("UPDATE bookkeeping_invoices SET paid_ore = paid_ore - ?, status = IF(status = 'paid', 'issued', status) WHERE id = ? AND tenant_id = ?", [(int) $p['amount_ore'], $p['invoice_id'], $tenantId]);
+            Audit::log($tenantId, 'invoice', (int) $p['invoice_id'], 'payment_removed', $p, null);
+        });
+    }
+
     private static function applyPaid(int $tenantId, int $id, int $amountOre): void
     {
         Db::run('UPDATE bookkeeping_invoices SET paid_ore = paid_ore + ?, status = IF(paid_ore = total_ore, \'paid\', status) WHERE id = ? AND tenant_id = ?', [$amountOre, $id, $tenantId]);

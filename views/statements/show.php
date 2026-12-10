@@ -169,6 +169,7 @@ $diffBadge = function (array $c): string {
     <div class="kx-btns">
       <button class="btn btn-ghost" name="action" value="ignore"><?= e(t('stmt.btn_ignore')) ?></button>
       <?php if ($showAll): ?><button class="btn btn-ghost" name="action" value="reopen"><?= e(t('stmt.btn_reopen')) ?></button><?php endif; ?>
+      <button class="btn btn-ghost" name="action" value="unmatched" title="<?= e(t('link.btn_unmatched_hint')) ?>">❓ <?= e(t('link.btn_unmatched')) ?></button>
       <button class="btn btn-ghost" name="action" value="drafts"><?= e(t('stmt.btn_drafts')) ?></button>
       <button class="btn btn-primary" name="action" value="post" data-confirm="<?= e(t('stmt.post_confirm')) ?>">✓ <?= e(t('stmt.btn_post')) ?></button>
     </div>

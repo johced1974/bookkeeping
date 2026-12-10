@@ -50,7 +50,8 @@ final class DashboardController extends Controller
         $recent = Db::all('SELECT id, series, number, voucher_date, description FROM bookkeeping_vouchers WHERE tenant_id = ? AND fiscal_year_id = ? AND status = \'posted\' ORDER BY posted_at DESC, id DESC LIMIT 6', [$tid, $year['id']]);
         $counts = Db::one('SELECT SUM(status = \'posted\') AS posted, SUM(status = \'draft\') AS drafts FROM bookkeeping_vouchers WHERE tenant_id = ? AND fiscal_year_id = ?', [$tid, $year['id']]);
         $sinv = \App\Services\SupplierInvoiceService::reminders($tid);
-        return $this->view('dashboard', compact('tenant', 'year', 'income', 'cash', 'monthly', 'vat', 'currentVat', 'drafts', 'recent', 'counts', 'sinv'));
+        $unmatched = count(\App\Services\PaymentLinkService::unmatched($tid));
+        return $this->view('dashboard', compact('tenant', 'year', 'income', 'cash', 'monthly', 'vat', 'currentVat', 'drafts', 'recent', 'counts', 'sinv', 'unmatched'));
     }
 
     public function selectYear(Request $r): Response

@@ -105,6 +105,7 @@ return [
     [2940, 'Upplupna lagstadgade sociala och andra avgifter', 'Accrued social security contributions', null],
     [2960, 'Upplupna räntekostnader', 'Accrued interest expenses', null],
     [2990, 'Övriga upplupna kostnader och förutbetalda intäkter', 'Other accrued expenses and deferred income', null],
+    [2999, 'OBS-konto (omatchade betalningar)', 'Suspense account (unmatched payments)', null],
 
     // 3 Intäkter / Revenue
     [3001, 'Försäljning inom Sverige, 25 % moms', 'Domestic sales, 25% VAT', '05'],
