@@ -138,8 +138,10 @@ final class ReceiptAiService
             . "(amount to pay incl. VAT, in the invoice currency), vat (VAT amount), currency (ISO code), ocr (OCR/reference number to pay with, "
             . "digits only), bankgiro, plusgiro, supplier_orgnr. For a foreign currency, book the SEK amount if shown, else convert at a "
             . "reasonable rate and say so in notes.\n"
+            . "- For every document type, also fill invoice_number (invoice/receipt/order number) and invoice_date when the document shows them; "
+            . "the other invoice fields only when present.\n"
             . "- receipt (already paid): credit 1930 for the company's card or bank, 1910 for cash, unless the document or the user "
-            . "says otherwise. The invoice object fields are empty strings for anything that is not a supplier_invoice.\n"
+            . "says otherwise.\n"
             . "- When revising, the user may say what kind of document it is (e.g. 'detta är en lev. faktura', 'betald med kort'): "
             . "set document_type accordingly and rebook the payment side (2440 vs 1930/2893).\n"
             . "- Paid privately by the owner or an employee (utlägg, e.g. a private card): for a limited company (AB) credit a "
@@ -269,7 +271,8 @@ final class ReceiptAiService
         $docType = in_array($json['document_type'] ?? '', ['receipt', 'supplier_invoice', 'sales_invoice', 'other'], true) ? $json['document_type'] : 'receipt';
         $inv = (array) ($json['invoice'] ?? []);
         $ymd = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
-        $invoice = $docType === 'supplier_invoice' ? [
+        // Kept for every document type: if the user later marks a receipt as a supplier invoice, the panel is filled from it.
+        $invoice = [
             'supplier' => mb_substr(trim((string) ($json['supplier'] ?? '')), 0, 191),
             'number' => mb_substr(trim((string) ($inv['invoice_number'] ?? '')), 0, 64),
             'invoice_date' => $ymd($inv['invoice_date'] ?? '') ?: $date,
@@ -281,7 +284,7 @@ final class ReceiptAiService
             'bankgiro' => mb_substr(trim((string) ($inv['bankgiro'] ?? '')), 0, 20),
             'plusgiro' => mb_substr(trim((string) ($inv['plusgiro'] ?? '')), 0, 20),
             'orgnr' => mb_substr(trim((string) ($inv['supplier_orgnr'] ?? '')), 0, 20),
-        ] : null;
+        ];
 
         return [
             'voucher' => [

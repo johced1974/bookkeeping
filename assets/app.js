@@ -301,8 +301,14 @@
     });
     return n;
   }
+  let aiInvoice = null; // what the AI last read from the document, also for receipts
   function prefillSinv() {
     if (!sinvBox) return;
+    const fill = (k, v) => { const el = sField(k); if (el && !el.value.trim() && v) el.value = v; };
+    // Amounts come from the 2440 row below (in SEK), not from the document (which may be in another currency).
+    if (aiInvoice) Object.entries(aiInvoice).forEach(([k, v]) => { if (!['total', 'vat', 'currency'].includes(k)) fill(k, v); });
+    // No AI reading at hand (e.g. an older draft): the supplier is the first part of the description ("Wix.com – Premium…").
+    fill('supplier', $('[data-f=description]', root).value.split(/\s+[–—-]\s+|,\s/)[0].trim());
     if (!sField('invoice_date').value) sField('invoice_date').value = $('[data-f=date]', root).value;
     if (!sField('total').value) {
       let t = 0;
@@ -734,6 +740,7 @@
       totals();
     }
     // What kind of document the AI saw: an unpaid supplier invoice goes to 2440 / series D and into the list.
+    if (s.invoice) aiInvoice = Object.assign({}, s.invoice, { supplier: s.invoice.supplier || s.supplier || '' });
     if (s.document_type === 'supplier_invoice') { setDoc('supplier_invoice'); fillSinv(s.invoice); prefillSinv(); }
     else if (s.document_type === 'receipt' && sinvOn) setDoc('receipt');
     else if (s.document_type && docBox) docBox.hidden = false;
