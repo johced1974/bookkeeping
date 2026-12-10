@@ -108,6 +108,10 @@ $r->get('/reports/journal', [Rep::class, 'journal']);
 $r->get('/reports/income', [Rep::class, 'income']);
 $r->get('/reports/balance', [Rep::class, 'balance']);
 
+$r->get('/supplier-invoices', [\App\Controllers\SupplierInvoiceController::class, 'index']);
+$r->post('/supplier-invoices/{id}/pay', [\App\Controllers\SupplierInvoiceController::class, 'pay']);
+$r->post('/supplier-invoices/{id}/undo', [\App\Controllers\SupplierInvoiceController::class, 'undo']);
+
 $r->get('/statements', [\App\Controllers\StatementController::class, 'index']);
 $r->post('/statements', [\App\Controllers\StatementController::class, 'upload']);
 $r->post('/statements/confirm', [\App\Controllers\StatementController::class, 'confirm']);

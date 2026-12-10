@@ -15,6 +15,18 @@ foreach ($monthly as $m) { $maxBar = max($maxBar, abs((int) $m['revenue']), abs(
   </div>
 </div>
 
+<?php if (!empty($sinv['overdue']) || !empty($sinv['due_soon'])): ?>
+<link rel="stylesheet" href="<?= e(asset('supplier.css')) ?>">
+<a class="sinv-alert<?= $sinv['overdue'] ? ' late' : '' ?>" href="<?= e(url('supplier-invoices', ['status' => $sinv['overdue'] ? 'overdue' : 'due_soon'])) ?>">
+  <span class="sinv-alert-ico"><?= $sinv['overdue'] ? '⚠' : '⏰' ?></span>
+  <span class="sinv-alert-text">
+    <?php if ($sinv['overdue']): ?><strong><?= e($sinv['overdue'] === 1 ? t('dashboard.sinv_overdue_one', ['amount' => money($sinv['overdue_ore'])]) : t('dashboard.sinv_overdue', ['n' => $sinv['overdue'], 'amount' => money($sinv['overdue_ore'])])) ?></strong><?php endif; ?>
+    <?php if ($sinv['due_soon']): ?><span><?= e(t('dashboard.sinv_due_soon', ['n' => $sinv['due_soon'], 'amount' => money($sinv['due_soon_ore'])])) ?></span><?php endif; ?>
+  </span>
+  <span class="sinv-alert-go"><?= e(t('dashboard.sinv_show')) ?> →</span>
+</a>
+<?php endif; ?>
+
 <div class="kpis">
   <div class="kpi kpi-blue">
     <div class="kpi-label"><?= e(t('dashboard.revenue')) ?></div>

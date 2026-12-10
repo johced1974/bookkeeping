@@ -11,6 +11,7 @@ use App\Core\Tenant;
 use App\Services\AccountService;
 use App\Services\AttachmentService;
 use App\Services\FiscalYearService;
+use App\Services\SupplierInvoiceService;
 use App\Services\VoucherService;
 
 final class VoucherController extends Controller
@@ -35,7 +36,7 @@ final class VoucherController extends Controller
         $year = $this->year();
         $today = date('Y-m-d');
         $date = ($today >= $year['start_date'] && $today <= $year['end_date']) ? $today : $year['end_date'];
-        return $this->editor(null, $date);
+        return $this->editor(null, $date, $r->input('type') === 'supplier_invoice');
     }
 
     public function edit(Request $r): Response
@@ -48,7 +49,7 @@ final class VoucherController extends Controller
         return $this->editor($v, $v['voucher_date']);
     }
 
-    private function editor(?array $v, string $date): Response
+    private function editor(?array $v, string $date, bool $newSupplierInvoice = false): Response
     {
         $tid = Tenant::id();
         $accounts = array_map(fn ($a) => ['n' => (int) $a['number'], 'name' => AccountService::name($a), 'vat' => $a['vat_box'], 'r' => $a['vat_rate'] !== null ? (int) $a['vat_rate'] : null], AccountService::all($tid, true));
@@ -76,6 +77,8 @@ final class VoucherController extends Controller
             'readonly' => !Tenant::canWrite() || $locked || ($v && ($v['reverses_voucher_id'] || $v['reversed_by_voucher_id'])),
             'related' => $related,
             'nav' => $v ? $this->neighbours($v) : null,
+            'sinv' => $v ? SupplierInvoiceService::editorState(SupplierInvoiceService::forVoucher($tid, (int) $v['id'])) : ['enabled' => $newSupplierInvoice],
+            'cash_method' => SupplierInvoiceService::cashMethod($tid),
         ]);
     }
 
@@ -103,7 +106,11 @@ final class VoucherController extends Controller
     {
         $this->tenant();
         Tenant::requireWrite();
-        $id = VoucherService::createDraft(Tenant::id(), $r->post, true);
+        $id = \App\Core\Db::transaction(function () use ($r) {
+            $id = VoucherService::createDraft(Tenant::id(), $r->post, true);
+            SupplierInvoiceService::syncFromEditor(Tenant::id(), $id, $this->sinvInput($r));
+            return $id;
+        });
         $v = VoucherService::find(Tenant::id(), $id);
         return Response::json(['id' => $id, 'revision' => (int) $v['revision'], 'saved' => true, 'errors' => $this->errs(VoucherService::postingErrors(VoucherService::snapshot($v))), 'url' => url('vouchers/' . $id), 'updated_at' => $v['updated_at']]);
     }
@@ -116,6 +123,7 @@ final class VoucherController extends Controller
         $id = $this->intParam($r, 'id');
         $rev = isset($r->post['revision']) ? (int) $r->post['revision'] : null;
         $res = VoucherService::save(Tenant::id(), $id, $r->post, $rev);
+        SupplierInvoiceService::syncFromEditor(Tenant::id(), $id, $this->sinvInput($r));
         return Response::json(['id' => $id, 'revision' => $res['revision'], 'saved' => $res['saved'], 'errors' => $this->errs($res['errors']), 'warnings' => $res['warnings'] ?? [], 'updated_at' => date('H:i:s')]);
     }
 
@@ -127,10 +135,17 @@ final class VoucherController extends Controller
         $id = $this->intParam($r, 'id');
         if (isset($r->post['rows'])) {
             VoucherService::save(Tenant::id(), $id, $r->post, isset($r->post['revision']) ? (int) $r->post['revision'] : null);
+            SupplierInvoiceService::syncFromEditor(Tenant::id(), $id, $this->sinvInput($r));
         }
         $v = VoucherService::post(Tenant::id(), $id);
         $this->flash('vouchers.posted_flash', ['number' => VoucherService::label($v)]);
         return Response::json(['id' => $id, 'number' => VoucherService::label($v), 'revision' => (int) $v['revision'], 'url' => url('vouchers/' . $id)]);
+    }
+
+    /** The editor's supplier invoice panel (null when the client did not send it). */
+    private function sinvInput(Request $r): ?array
+    {
+        return isset($r->post['sinv']) && is_array($r->post['sinv']) ? $r->post['sinv'] : null;
     }
 
     private function errs(array $keys): array
@@ -219,7 +234,7 @@ final class VoucherController extends Controller
         if ($vid && !VoucherService::find(Tenant::id(), $vid)) {
             throw new HttpException(404);
         }
-        $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'participants' => (string) ($r->post['participants'] ?? ''), 'purpose' => (string) ($r->post['purpose'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? [])];
+        $current = ['date' => (string) ($r->post['date'] ?? ''), 'description' => (string) ($r->post['description'] ?? ''), 'participants' => (string) ($r->post['participants'] ?? ''), 'purpose' => (string) ($r->post['purpose'] ?? ''), 'rows' => (array) ($r->post['rows'] ?? []), 'supplier_invoice' => !empty($r->post['supplier_invoice'])];
         return Response::json(\App\Services\ReceiptAiService::instruct(Tenant::id(), $vid ?: null, $current, (string) ($r->post['instruction'] ?? '')));
     }
 
