@@ -54,6 +54,16 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
       <?php endif; ?>
     </div>
   </div>
+  <?php $cc = $x['company_check'] ?? null; $who = trim((string) (($x['company_name'] ?? $x['sru']['name'] ?? '') . ' ' . ($x['org_nr'] ?? $x['sru']['orgnr'] ?? ''))); ?>
+  <?php if ($cc === 'mismatch' && empty($x['company_accepted'])): ?>
+    <div class="bk-alert danger">
+      <strong>⚠ <?= e(t('closing.other_company', ['who' => $who ?: '?', 'company' => App\Core\Tenant::current()['name']])) ?></strong>
+      <p><?= e(t('closing.other_company_sub')) ?></p>
+      <?php if ($w): ?><form method="post" action="<?= e(url('bokslut/archive/' . $doc['id'] . '/accept')) ?>" data-confirm="<?= e(t('closing.accept_confirm')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-sm"><?= e(t('closing.accept_anyway')) ?></button></form><?php endif; ?>
+    </div>
+  <?php elseif ($cc === 'unknown'): ?>
+    <p class="bk-alert warn"><?= e(t('closing.company_unknown')) ?></p>
+  <?php endif; ?>
   <?php if (!$x && in_array((int) $doc['id'], $reading, true)): ?>
     <p class="bk-reading" data-read-status>⏳ <?= e(t('closing.reading_queued')) ?></p>
   <?php elseif (!$x): ?>
@@ -115,12 +125,13 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
   // Read the uploaded annual reports with AI, one at a time.
   var queue = <?= json_encode(array_values($reading)) ?>;
   if (!queue.length) { return; }
-  var msgs = { reading: <?= json_encode('⏳ ' . t('closing.reading')) ?>, done: <?= json_encode('✓ ' . t('closing.read_done')) ?>, failed: <?= json_encode(t('closing.read_failed')) ?> };
+  var msgs = { reading: <?= json_encode('⏳ ' . t('closing.reading')) ?>, done: <?= json_encode('✓ ' . t('closing.read_done')) ?>, failed: <?= json_encode(t('closing.read_failed')) ?>, wrong: <?= json_encode('⚠ ' . t('closing.other_company_short')) ?> };
   var failed = false;
   (function next() {
     var id = queue.shift();
     if (id === undefined) {
       if (!failed) { location.replace(<?= json_encode(url('bokslut/archive')) ?>); }
+      else { setTimeout(function () { location.replace(<?= json_encode(url('bokslut/archive')) ?>); }, 4000); }
       return;
     }
     var el = document.querySelector('[data-doc="' + id + '"] [data-read-status]');
@@ -130,8 +141,9 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
       headers: { 'Accept': 'application/json', 'X-CSRF-Token': (document.querySelector('meta[name=csrf-token]') || {}).content || '' }
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
-        if (el) { el.textContent = res.ok ? msgs.done : msgs.failed + ' ' + (res.j.error || ''); el.classList.toggle('err', !res.ok); }
-        failed = failed || !res.ok;
+        var wrong = res.ok && res.j.company_check === 'mismatch';
+        if (el) { el.textContent = wrong ? msgs.wrong.replace('{who}', res.j.company || '?') : (res.ok ? msgs.done : msgs.failed + ' ' + (res.j.error || '')); el.classList.toggle('err', !res.ok || wrong); }
+        failed = failed || !res.ok || wrong;
       })
       .catch(function () { failed = true; if (el) { el.textContent = msgs.failed; el.classList.add('err'); } })
       .then(next);

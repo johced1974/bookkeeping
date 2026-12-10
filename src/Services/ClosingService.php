@@ -284,6 +284,7 @@ final class ClosingService
         $docs = Db::all('SELECT * FROM bookkeeping_closing_documents WHERE tenant_id = ? ORDER BY period_end DESC, id DESC', [$tenantId]);
         foreach ($docs as &$d) {
             $d['extracted'] = $d['extracted_json'] ? (json_decode((string) $d['extracted_json'], true) ?: null) : null;
+            $d['usable'] = $d['extracted'] && (($d['extracted']['company_check'] ?? 'ok') !== 'mismatch' || !empty($d['extracted']['company_accepted']));
         }
         return $docs;
     }
@@ -293,6 +294,7 @@ final class ClosingService
         $d = Db::one('SELECT * FROM bookkeeping_closing_documents WHERE tenant_id = ? AND id = ?', [$tenantId, $id]);
         if ($d) {
             $d['extracted'] = $d['extracted_json'] ? (json_decode((string) $d['extracted_json'], true) ?: null) : null;
+            $d['usable'] = $d['extracted'] && (($d['extracted']['company_check'] ?? 'ok') !== 'mismatch' || !empty($d['extracted']['company_accepted']));
         }
         return $d;
     }
@@ -337,7 +339,7 @@ final class ClosingService
             if (!$sru['forms']) {
                 throw new ValidationException('closing.sru_empty');
             }
-            $extracted = ['source' => 'sru', 'sru' => $sru];
+            $extracted = ['source' => 'sru', 'sru' => $sru, 'company_check' => self::companyCheck($tenantId, $sru['orgnr'], $sru['name'])];
             $start = $sru['start'];
             $periodEnd = $sru['end'] ?? $periodEnd;
         }
@@ -354,6 +356,48 @@ final class ClosingService
         ]);
         Audit::log($tenantId, 'closing_document', $id, 'uploaded', null, ['name' => $name, 'kind' => $kind]);
         return $id;
+    }
+
+    /**
+     * Does a document belong to this company? Compares organisationsnummer (SRU identities carry a 16 prefix),
+     * or the company name when either side has no org.nr (e.g. a test company). ok | mismatch | unknown.
+     */
+    public static function companyCheck(int $tenantId, ?string $orgNr, ?string $name): string
+    {
+        $t = Db::one('SELECT name, org_nr FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        // 556745-0589, 165567450589 (SRU) and SE556745058901 (VAT no.) all give 5567450589
+        $digits = function (?string $s): string {
+            $d = (string) preg_replace('/\D/', '', (string) $s);
+            if (strlen($d) === 12 && str_ends_with($d, '01') && preg_match('/^\s*SE/i', (string) $s)) {
+                $d = substr($d, 0, 10);
+            }
+            return substr($d, -10);
+        };
+        $a = $digits($t['org_nr'] ?? '');
+        $b = $digits($orgNr);
+        if (strlen($a) === 10 && strlen($b) === 10) {
+            return $a === $b ? 'ok' : 'mismatch';
+        }
+        $norm = fn (?string $s) => trim((string) preg_replace(['/\b(aktiebolag|ab|hb|kb|publ)\b/u', '/[^\p{L}\p{N}]+/u'], ['', ' '], mb_strtolower((string) $s)));
+        $na = $norm($t['name'] ?? '');
+        $nb = $norm($name);
+        if ($na === '' || $nb === '') {
+            return 'unknown';
+        }
+        return $na === $nb ? 'ok' : 'mismatch';
+    }
+
+    /** Use a document even though it seems to belong to another company (e.g. after a name change). */
+    public static function acceptCompany(int $tenantId, int $id): void
+    {
+        $d = self::document($tenantId, $id);
+        if (!$d || !$d['extracted']) {
+            throw new HttpException(404);
+        }
+        $x = $d['extracted'];
+        $x['company_accepted'] = true;
+        Db::update('bookkeeping_closing_documents', ['extracted_json' => json_encode($x, JSON_UNESCAPED_UNICODE)], ['id' => $id, 'tenant_id' => $tenantId]);
+        Audit::log($tenantId, 'closing_document', $id, 'company_mismatch_accepted');
     }
 
     /** Fiscal year end guessed from a file name: YYYY-MM -> last day of that month, a lone year -> 31 December. */
@@ -386,7 +430,7 @@ final class ClosingService
     {
         $out = [];
         foreach (self::documents($tenantId) as $d) {
-            if (($d['extracted']['source'] ?? '') === 'ai') {
+            if (($d['extracted']['source'] ?? '') === 'ai' && $d['usable']) {
                 $out[] = ['name' => $d['original_name'], 'period_end' => $d['period_end'], 'data' => $d['extracted']];
             }
         }
@@ -414,7 +458,7 @@ final class ClosingService
         $best = null;
         foreach (self::documents($tenantId) as $d) {
             $x = $d['extracted'];
-            if (!$x) {
+            if (!$x || !$d['usable']) {
                 continue;
             }
             if (($x['source'] ?? '') === 'sru' && $d['period_end'] === $want) {
@@ -490,7 +534,7 @@ final class ClosingService
             'type' => 'object',
             'properties' => [
                 'company_name' => ['type' => 'string'],
-                'org_nr' => ['type' => 'string'],
+                'org_nr' => ['type' => 'string', 'description' => 'Organisationsnummer of the company the report is for, as printed (e.g. 556745-0589). Empty string if not shown.'],
                 'period_start' => ['type' => 'string', 'description' => 'YYYY-MM-DD'],
                 'period_end' => ['type' => 'string', 'description' => 'YYYY-MM-DD'],
                 'business_description' => ['type' => 'string'],
@@ -547,6 +591,7 @@ final class ClosingService
         }
         $json['source'] = 'ai';
         $json['model'] = (string) $msg->model;
+        $json['company_check'] = self::companyCheck($tenantId, $json['org_nr'] ?? null, $json['company_name'] ?? null);
         $date = fn ($s) => is_string($s) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) ? $s : null;
         Db::update('bookkeeping_closing_documents', [
             'extracted_json' => json_encode($json, JSON_UNESCAPED_UNICODE),

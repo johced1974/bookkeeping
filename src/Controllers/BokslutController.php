@@ -193,10 +193,19 @@ final class BokslutController extends Controller
         Tenant::requireWrite();
         $x = ClosingService::extractWithAi(Tenant::id(), $this->intParam($r, 'id'));
         if ($r->wantsJson()) {
-            return Response::json(['ok' => true, 'period_end' => $x['period_end'] ?? null, 'company' => $x['company_name'] ?? '']);
+            return Response::json(['ok' => true, 'period_end' => $x['period_end'] ?? null, 'company' => $x['company_name'] ?? '', 'company_check' => $x['company_check']]);
         }
         $this->flash('closing.read_done');
         return $this->redirect('bokslut/archive', ['open' => $this->intParam($r, 'id')]);
+    }
+
+    public function acceptDoc(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        ClosingService::acceptCompany(Tenant::id(), $this->intParam($r, 'id'));
+        $this->flash('common.saved');
+        return $this->redirect('bokslut/archive');
     }
 
     public function deleteDoc(Request $r): Response

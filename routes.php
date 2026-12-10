@@ -65,6 +65,7 @@ $r->get('/bokslut/report/print', [\App\Controllers\BokslutController::class, 'pr
 $r->get('/bokslut/archive', [\App\Controllers\BokslutController::class, 'archive']);
 $r->post('/bokslut/archive', [\App\Controllers\BokslutController::class, 'upload']);
 $r->post('/bokslut/archive/{id}/read', [\App\Controllers\BokslutController::class, 'read']);
+$r->post('/bokslut/archive/{id}/accept', [\App\Controllers\BokslutController::class, 'acceptDoc']);
 $r->post('/bokslut/archive/{id}/delete', [\App\Controllers\BokslutController::class, 'deleteDoc']);
 $r->get('/bokslut/archive/{id}/file', [\App\Controllers\BokslutController::class, 'file']);
 
