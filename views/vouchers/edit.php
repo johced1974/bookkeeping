@@ -121,16 +121,26 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <?php endif; ?>
         </div>
         <div class="right">
-          <a class="btn btn-ghost" href="<?= e(url('vouchers/new')) ?>" data-new-voucher><?= e(t('vouchers.save_and_new')) ?></a>
+          <a class="btn btn-ghost<?= $state['status'] === 'draft' && !$readonly ? ' post-bottom' : '' ?>" href="<?= e(url('vouchers/new')) ?>" data-new-voucher><?= e(t('vouchers.save_and_new')) ?></a>
           <?php if ($state['status'] === 'draft' && !$readonly): ?>
-            <button type="button" class="btn btn-primary btn-lg" data-post><?= e(t('vouchers.post')) ?></button>
+            <button type="button" class="btn btn-primary btn-lg post-bottom" data-post><?= e(t('vouchers.post')) ?></button>
           <?php endif; ?>
         </div>
       </div>
     </section>
 
     <aside class="editor-side">
-      <section class="card">
+      <?php if ($state['status'] === 'draft' && !$readonly): ?>
+      <section class="card post-card">
+        <div class="post-sum">
+          <div><span class="muted small"><?= e(t('vouchers.difference')) ?></span><strong class="mono" data-diff-side>0,00</strong></div>
+          <span class="post-state" data-post-state></span>
+        </div>
+        <button type="button" class="btn btn-primary btn-lg btn-block" data-post><?= e(t('vouchers.post')) ?></button>
+        <a class="post-new small" href="<?= e(url('vouchers/new')) ?>" data-new-voucher><?= e(t('vouchers.save_and_new')) ?> →</a>
+      </section>
+      <?php endif; ?>
+      <section class="card att-card">
         <h3><?= e(t('vouchers.attachments')) ?></h3>
         <div class="dropzone<?= $readonly && !$v ? ' disabled' : '' ?>" data-dropzone>
           <input type="file" accept="application/pdf,image/*" multiple hidden data-file>
