@@ -7,7 +7,9 @@
         "ext-pdo": "*",
         "ext-mbstring": "*",
         "ext-iconv": "*",
-        "anthropic-ai/sdk": "^1.18"
+        "anthropic-ai/sdk": "^1.18",
+        "dompdf/dompdf": "^3.1",
+        "phpmailer/phpmailer": "^7.5"
     },
     "name": "cass/bookkeeping",
     "description": "Multi-tenant Swedish bookkeeping platform",
