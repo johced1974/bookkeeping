@@ -643,6 +643,7 @@ final class AssistantService
     public static function createDraftFromProposal(int $tenantId, array $proposal): int
     {
         $data = self::proposalInput($proposal);
+        $data['series'] = VoucherSeries::pick($tenantId, VoucherSeries::classify($data['rows']));
         $id = VoucherService::createDraft($tenantId, $data);
         Audit::log($tenantId, 'voucher', $id, 'ai_draft', null, ['by' => 'assistant']);
         return $id;

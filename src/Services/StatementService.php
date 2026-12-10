@@ -414,9 +414,10 @@ final class StatementService
      * overpayment (the excess on 2420 Förskott från kunder) or an invoice that was already paid (all on 2420).
      * The outcome is kept on the line for the summary. Returns the main voucher id.
      */
-    public static function payInvoice(int $tenantId, array $l, int $invoiceId, string $series = 'A'): int
+    public static function payInvoice(int $tenantId, array $l, int $invoiceId): int
     {
-        return Db::transaction(function () use ($tenantId, $l, $invoiceId, $series) {
+        return Db::transaction(function () use ($tenantId, $l, $invoiceId) {
+            $series = InvoiceService::paymentSeries($tenantId);
             $inv = Db::one('SELECT * FROM bookkeeping_invoices WHERE tenant_id = ? AND id = ? FOR UPDATE', [$tenantId, $invoiceId]);
             if (!$inv) {
                 throw new HttpException(404);
@@ -526,7 +527,7 @@ final class StatementService
      * Create verifikat for lines. $choices: [lineId => ['account' => '6570', 'text' => '...']] (from the review table).
      * $post: book directly (complete lines) instead of drafts. Returns ['created' => n, 'posted' => n, 'errors' => [msg...]].
      */
-    public static function book(int $tenantId, array $lineIds, array $choices, bool $post, string $series = 'A'): array
+    public static function book(int $tenantId, array $lineIds, array $choices, bool $post, ?string $series = null): array
     {
         $res = ['created' => 0, 'posted' => 0, 'errors' => []];
         foreach (array_unique(array_map('intval', $lineIds)) as $id) {
@@ -542,13 +543,15 @@ final class StatementService
             try {
                 // A customer payment goes through invoicing, so the invoice is marked paid as well.
                 if ($l['invoice_id'] && $counter === 1510 && ($p['reason'] ?? '') === 'invoice' && (int) $l['amount_ore'] > 0) {
-                    self::payInvoice($tenantId, $l, (int) $l['invoice_id'], $series);
+                    self::payInvoice($tenantId, $l, (int) $l['invoice_id']);
                     $res['posted']++;
                     $res['created']++;
                     continue;
                 } else {
-                    $input = ['date' => $l['booking_date'], 'series' => $series, 'description' => mb_substr($text !== '' ? $text : 'Kontoutdrag', 0, 255),
-                              'rows' => self::rowsFor($tenantId, $l, $counter, $l['kind'])];
+                    $rows = self::rowsFor($tenantId, $l, $counter, $l['kind']);
+                    // Series by kind (supplier payment → E, customer payment → C, ...) unless the caller fixed one.
+                    $input = ['date' => $l['booking_date'], 'series' => $series ?? VoucherSeries::pick($tenantId, VoucherSeries::classify($rows)),
+                              'description' => mb_substr($text !== '' ? $text : 'Kontoutdrag', 0, 255), 'rows' => $rows];
                     if ($post && $counter) {
                         $vid = VoucherService::createPosted($tenantId, $input, 'statement');
                         $res['posted']++;

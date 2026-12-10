@@ -52,7 +52,7 @@ return [
 
     'invset.title' => 'Fakturainställningar', 'invset.sub' => 'Numrering, betalningsvillkor, utseende och e-post.',
     'invset.numbering' => 'Numrering och bokföring', 'invset.next_number' => 'Nästa fakturanummer', 'invset.next_number_help' => 'Fortsätt gärna din tidigare nummerserie (t.ex. från Fortnox).',
-    'invset.terms' => 'Betalningsvillkor (dagar)', 'invset.round' => 'Avrunda till hela kronor (öresavrundning, konto 3740)', 'invset.series' => 'Verifikationsserie', 'invset.bank' => 'Bankkonto för inbetalningar',
+    'invset.terms' => 'Betalningsvillkor (dagar)', 'invset.round' => 'Avrunda till hela kronor (öresavrundning, konto 3740)', 'invset.series' => 'Verifikationsserie för fakturor', 'invset.payment_series' => 'Verifikationsserie för inbetalningar', 'invset.bank' => 'Bankkonto för inbetalningar',
     'invset.our_ref' => 'Vår referens (standard)', 'invset.method' => 'Bokföringsmetod: {method}. Ändras under Företagsuppgifter.',
     'invset.look' => 'Utseende', 'invset.logo' => 'Logotyp (PNG eller JPG, max 2 MB)', 'invset.remove_logo' => 'Ta bort logotyp', 'invset.footer' => 'Extra text i sidfoten',
     'invset.late_interest' => 'Text om dröjsmålsränta', 'invset.late_interest_ph' => 'Vid betalning efter förfallodagen debiteras dröjsmålsränta enligt räntelagen.',

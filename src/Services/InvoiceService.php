@@ -40,12 +40,22 @@ final class InvoiceService
         return $s;
     }
 
+    /** Series for payment vouchers (C by default; A for a company without that series). */
+    public static function paymentSeries(int $tenantId, ?array $settings = null): string
+    {
+        $settings ??= self::settings($tenantId);
+        return VoucherSeries::pick($tenantId, (string) ($settings['payment_series'] ?? VoucherSeries::CUSTOMER_PAYMENT));
+    }
+
     public static function saveSettings(int $tenantId, array $in): void
     {
         $before = self::settings($tenantId);
-        $series = strtoupper(trim((string) ($in['voucher_series'] ?? 'A'))) ?: 'A';
-        if (!Db::value('SELECT 1 FROM bookkeeping_voucher_series WHERE tenant_id = ? AND code = ?', [$tenantId, $series])) {
-            throw new ValidationException('error.invalid_series');
+        $series = strtoupper(trim((string) ($in['voucher_series'] ?? VoucherSeries::CUSTOMER_INVOICE))) ?: VoucherSeries::CUSTOMER_INVOICE;
+        $paySeries = strtoupper(trim((string) ($in['payment_series'] ?? VoucherSeries::CUSTOMER_PAYMENT))) ?: VoucherSeries::CUSTOMER_PAYMENT;
+        foreach ([$series, $paySeries] as $code) {
+            if (!Db::value('SELECT 1 FROM bookkeeping_voucher_series WHERE tenant_id = ? AND code = ?', [$tenantId, $code])) {
+                throw new ValidationException('error.invalid_series');
+            }
         }
         $bank = (int) ($in['bank_account'] ?? 1930);
         if (!Db::value('SELECT 1 FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tenantId, $bank])) {
@@ -56,6 +66,7 @@ final class InvoiceService
             'payment_terms' => max(0, min(365, (int) ($in['payment_terms'] ?? 30))),
             'round_to_krona' => !empty($in['round_to_krona']) ? 1 : 0,
             'voucher_series' => $series,
+            'payment_series' => $paySeries,
             'bank_account' => $bank,
             'our_reference' => mb_substr(trim((string) ($in['our_reference'] ?? '')), 0, 191),
             'late_interest' => mb_substr(trim((string) ($in['late_interest'] ?? '')), 0, 191),
@@ -527,7 +538,7 @@ final class InvoiceService
             }
             $voucherId = VoucherService::createPosted($tenantId, [
                 'date' => $date,
-                'series' => $settings['voucher_series'],
+                'series' => self::paymentSeries($tenantId, $settings),
                 'description' => self::voucherText($inv, $amountOre < 0 ? 'Återbetalning' : 'Inbetalning'),
                 'rows' => $rows,
             ], 'invoice_payment');
