@@ -698,6 +698,62 @@ final class InvoiceService
         return ['to' => $to, 'attach_pdf' => $attach, 'subject' => strtr($subject, $ph), 'body' => strtr($body, $ph)];
     }
 
+    /**
+     * The HTML e-mail: the message the user wrote, an amount card, a big button to the invoice link,
+     * the invoice details and the company footer. The line holding the link is left out (the button replaces it),
+     * as are lines that only repeat the details shown in the card.
+     * @return array{0:string,1:array} html, embedded images
+     */
+    public static function emailHtml(int $tenantId, array $inv, string $body, string $link): array
+    {
+        $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        $embedded = [];
+        $logoPath = (string) (self::settings($tenantId)['logo_path'] ?? '');
+        $logoFile = $logoPath !== '' ? InvoicePdfService::logoDir() . '/' . basename($logoPath) : null;
+        if ($logoFile && is_file($logoFile)) {
+            $embedded[] = ['cid' => 'company-logo', 'content' => (string) file_get_contents($logoFile), 'name' => 'logo.' . pathinfo($logoFile, PATHINFO_EXTENSION), 'mime' => (new \finfo(FILEINFO_MIME_TYPE))->file($logoFile) ?: 'image/png'];
+        }
+        $ph = self::placeholders($tenantId, $inv);
+        $skip = array_filter([$link, $ph['{ocr}'], $ph['{due_date}'], $ph['{total}']]);
+        $message = [];
+        foreach (preg_split('/\R/', trim($body)) as $line) {
+            foreach ($skip as $needle) {
+                if ($needle !== '' && str_contains($line, $needle) && !str_contains($line, '{')) {
+                    // Detail lines ("Att betala: …", "OCR-nummer: …") are shown in the card instead; keep normal sentences.
+                    if (mb_strlen(trim(str_replace($needle, '', $line))) < 40) {
+                        continue 2;
+                    }
+                }
+            }
+            if ($ph['{payment}'] !== '' && str_contains($line, $ph['{payment}']) && mb_strlen(trim(str_replace($ph['{payment}'], '', $line))) < 40) {
+                continue;
+            }
+            $message[] = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#4f46e5">$1</a>', htmlspecialchars($line, ENT_QUOTES, 'UTF-8'));
+        }
+        // Collapse repeated blank lines left by removed detail lines.
+        $message = array_values(array_filter($message, fn ($l, $i) => $l !== '' || ($i > 0 && $message[$i - 1] !== ''), ARRAY_FILTER_USE_BOTH));
+        while ($message && end($message) === '') {
+            array_pop($message);
+        }
+        $pay = [];
+        foreach ([['bankgiro', 'Bankgiro'], ['plusgiro', 'Plusgiro'], ['iban', 'IBAN'], ['bic', 'BIC']] as [$k, $label]) {
+            if ($tenant[$k]) {
+                $pay[] = [$label, $tenant[$k]];
+            }
+        }
+        $prev = \App\Core\I18n::locale();
+        \App\Core\I18n::setLocale($inv['language'] ?: 'sv');
+        try {
+            $html = \App\Core\View::render('invoices/email', [
+                'inv' => $inv, 'tenant' => $tenant, 'message' => $message, 'link' => $link,
+                'pixel' => self::publicUrl($inv, '/p.gif'), 'logo' => (bool) $embedded, 'pay' => $pay,
+            ], null);
+        } finally {
+            \App\Core\I18n::setLocale($prev);
+        }
+        return [$html, $embedded];
+    }
+
     /** E-mail the invoice PDF. @return string[] recipients */
     public static function email(int $tenantId, int $id, string $to, string $subject, string $body, bool $attachPdf = false): array
     {
@@ -729,32 +785,7 @@ final class InvoiceService
             $body = rtrim($body) . "\n\n" . ($inv['language'] === 'en' ? 'View and download the invoice: ' : 'Visa och ladda ner fakturan: ') . $link;
         }
         $body = mb_substr($body, 0, 10000);
-        // Company logo (Fakturainställningar) as an inline image at the top of the e-mail.
-        $embedded = [];
-        $logoHtml = '';
-        $logoFile = self::settings($tenantId)['logo_path'] ? InvoicePdfService::logoDir() . '/' . basename((string) self::settings($tenantId)['logo_path']) : null;
-        if ($logoFile && is_file($logoFile)) {
-            $embedded[] = ['cid' => 'company-logo', 'content' => (string) file_get_contents($logoFile), 'name' => 'logo.' . pathinfo($logoFile, PATHINFO_EXTENSION), 'mime' => (new \finfo(FILEINFO_MIME_TYPE))->file($logoFile) ?: 'image/png'];
-            $logoHtml = '<div style="margin:0 0 20px"><img src="cid:company-logo" alt="" style="max-height:60px;max-width:220px;border:0"></div>';
-        }
-        // In the HTML version the line with the link becomes a big button: opening the invoice through it is the reliable delivery proof.
-        $button = '<div style="margin:22px 0"><a href="' . htmlspecialchars($link, ENT_QUOTES) . '" style="display:inline-block;background:#4f46e5;background-image:linear-gradient(135deg,#4f46e5,#7c3aed);color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:15px;padding:13px 26px;border-radius:10px">'
-            . htmlspecialchars($inv['language'] === 'en' ? ($inv['kind'] === 'credit' ? 'View credit note' : 'View and download invoice') : ($inv['kind'] === 'credit' ? 'Visa kreditfakturan' : 'Visa och ladda ner fakturan'), ENT_QUOTES) . ' &rarr;</a></div>';
-        $parts = [];
-        $placed = false;
-        foreach (preg_split('/\R/', $body) as $line) {
-            if (!$placed && str_contains($line, $link)) {
-                $parts[] = $button;
-                $placed = true;
-                continue;
-            }
-            $parts[] = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#4f46e5">$1</a>', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')) . '<br>';
-        }
-        if (!$placed) {
-            $parts[] = $button;
-        }
-        $html = $logoHtml . '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">' . implode("\n", $parts) . '</div>'
-            . '<img src="' . htmlspecialchars(self::publicUrl($inv, '/p.gif'), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;border:0">';
+        [$html, $embedded] = self::emailHtml($tenantId, $inv, $body, $link);
         $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
         $s = self::settings($tenantId);
         $bcc = $s['email_bcc_self'] && filter_var($tenant['email'], FILTER_VALIDATE_EMAIL) ? [$tenant['email']] : [];
