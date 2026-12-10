@@ -59,9 +59,15 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
     body.has-bar { margin-top: 96px; }
   }
   html { background: #e2e8f0; }
-  body { max-width: 714px; margin: 24px auto; background: #fff; padding: 40px 40px 30px; box-shadow: 0 10px 40px rgba(15,23,42,.18); border-radius: 4px; position: relative; overflow: hidden; }
+  /* Screen view = one A4 sheet (210 x 297 mm at 96 dpi), footer at the bottom */
+  body { box-sizing: border-box; max-width: 794px; min-height: 1123px; display: flex; flex-direction: column; margin: 24px auto; background: #fff; padding: 48px 40px 30px; box-shadow: 0 10px 40px rgba(15,23,42,.18); border-radius: 4px; position: relative; overflow: hidden; }
+  body > * { flex-shrink: 0; }
   .band { position: absolute; top: 0; left: 0; right: 0; }
-  .foot { position: static; margin-top: 60px; }
+  .test-mark { position: absolute; top: 40%; }
+  .foot { position: static; margin-top: auto; padding-top: 8px; }
+  .foot-gap { height: 48px; }
+  @media (max-width: 820px) { body { min-height: 0; margin: 0 auto; padding: 28px 20px; box-shadow: none; border-radius: 0; } .foot-gap { height: 40px; } }
+  @media print { html { background: #fff; } body { margin: 0 auto; box-shadow: none; min-height: 0; } .dl-bar { display: none; } body.has-bar { margin-top: 0; } }
 <?php endif; ?>
 </style></head>
 <body<?= !empty($downloadUrl) ? ' class="has-bar"' : '' ?>>
@@ -144,7 +150,7 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
 </tr></table></div>
 <?php endif; ?>
 <?php if (!$isCredit && $settings['late_interest'] !== ''): ?><div style="margin-top:8px; color:#64748b; font-size:8pt"><?= e($settings['late_interest']) ?></div><?php endif; ?>
-<?php if (!empty($screen)): ?><div class="foot">
+<?php if (!empty($screen)): ?><div class="foot-gap"></div><div class="foot">
   <table><tr>
     <td style="width:30%"><b><?= e($tenant['name']) ?></b><br><?= nl2br(e(implode("\n", $addr))) ?></td>
     <td style="width:24%"><?php if ($tenant['org_nr']): ?><?= e(t('inv.pdf_org_nr')) ?> <?= e($tenant['org_nr']) ?><br><?php endif; ?><?php if ($tenant['vat_number']): ?><?= e(t('inv.pdf_vat_no')) ?> <?= e($tenant['vat_number']) ?><br><?php endif; ?><?php if ($tenant['f_skatt']): ?><?= e(t('inv.pdf_f_skatt')) ?><?php endif; ?></td>
