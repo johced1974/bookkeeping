@@ -51,6 +51,22 @@ $r->post('/years/{id}/carry-over', [Y::class, 'carryOver']);
 $r->get('/years/{id}/opening', [Y::class, 'opening']);
 $r->post('/years/{id}/opening', [Y::class, 'saveOpening']);
 
+$r->get('/bokslut', [\App\Controllers\BokslutController::class, 'index']);
+$r->post('/bokslut/create', [\App\Controllers\BokslutController::class, 'create']);
+$r->post('/bokslut/save', [\App\Controllers\BokslutController::class, 'save']);
+$r->post('/bokslut/fix-ib', [\App\Controllers\BokslutController::class, 'fixIb']);
+$r->post('/bokslut/voucher', [\App\Controllers\BokslutController::class, 'voucher']);
+$r->post('/bokslut/close', [\App\Controllers\BokslutController::class, 'close']);
+$r->get('/bokslut/tax', [\App\Controllers\BokslutController::class, 'tax']);
+$r->get('/bokslut/sru', [\App\Controllers\BokslutController::class, 'sru']);
+$r->get('/bokslut/report', [\App\Controllers\BokslutController::class, 'report']);
+$r->get('/bokslut/report/print', [\App\Controllers\BokslutController::class, 'print']);
+$r->get('/bokslut/archive', [\App\Controllers\BokslutController::class, 'archive']);
+$r->post('/bokslut/archive', [\App\Controllers\BokslutController::class, 'upload']);
+$r->post('/bokslut/archive/{id}/read', [\App\Controllers\BokslutController::class, 'read']);
+$r->post('/bokslut/archive/{id}/delete', [\App\Controllers\BokslutController::class, 'deleteDoc']);
+$r->get('/bokslut/archive/{id}/file', [\App\Controllers\BokslutController::class, 'file']);
+
 $r->get('/accounts', [Acc::class, 'index']);
 $r->post('/accounts', [Acc::class, 'save']);
 $r->post('/accounts/import-bas', [Acc::class, 'importBas']);

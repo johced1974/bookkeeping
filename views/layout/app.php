@@ -49,6 +49,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
 <title><?= e(($title ?? '') !== '' ? $title . ' · ' : '') ?>Cass Bookkeeping</title>
 <link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('bokslut.css')) ?>">
 <meta name="csrf-token" content="<?= e(App\Core\Csrf::token()) ?>">
 </head>
 <body>
@@ -65,6 +66,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <a class="nav-item<?= $active('/bokslut') ?>" href="<?= e(url('bokslut')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.bokslut')) ?></a>
       <div class="nav-label"><?= e(t('nav.reports')) ?></div>
       <a class="nav-item<?= $active('/reports/vat') ?>" href="<?= e(url('reports/vat')) ?>"><i class="ico ico-pct"></i><?= e(t('nav.vat')) ?></a>
       <a class="nav-item<?= $path === '/reports' || (str_starts_with($path, '/reports/') && !str_starts_with($path, '/reports/vat')) ? ' active' : '' ?>" href="<?= e(url('reports')) ?>"><i class="ico ico-chart"></i><?= e(t('nav.reports_all')) ?></a>

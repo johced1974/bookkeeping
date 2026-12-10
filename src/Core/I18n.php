@@ -34,6 +34,10 @@ final class I18n
         if (!isset(self::$cache[$locale])) {
             $file = App::root() . "/lang/$locale.php";
             self::$cache[$locale] = is_file($file) ? require $file : [];
+            // Feature modules keep their strings in lang/<locale>.<module>.php (e.g. sv.bokslut.php).
+            foreach (glob(App::root() . "/lang/$locale.*.php") ?: [] as $extra) {
+                self::$cache[$locale] += (array) require $extra;
+            }
         }
         return self::$cache[$locale];
     }
