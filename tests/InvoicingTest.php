@@ -150,3 +150,16 @@ test('e-mail carries the personal link and read pixel; views and downloads are l
     assert_true(InvoiceService::looksAutomated('Mozilla/5.0 (compatible; Microsoft Office SafeLinks)'));
     assert_true(!InvoiceService::looksAutomated('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/604.1'));
 });
+
+test('test companies: invoice PDF and e-mail are marked TEST', function () {
+    [$t, $c, $consult] = inv_setup('invoice');
+    Db::update('bookkeeping_tenants', ['is_test' => 1], ['id' => $t]);
+    $id = InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [['product_id' => $consult, 'description' => 'Konsult', 'quantity' => '1', 'price' => '1000']]]);
+    $inv = InvoiceService::issue($t, $id);
+    assert_true(str_contains(App\Services\InvoicePdfService::html($t, $inv), 'TESTFAKTURA'), 'pdf stamped');
+    $dir = sys_get_temp_dir() . '/bookkeeping-test-storage/logs/mail';
+    array_map('unlink', glob("$dir/*.eml") ?: []);
+    InvoiceService::email($t, $id, 'kund@example.com', 'Faktura 1', 'Hej');
+    $eml = (string) file_get_contents((glob("$dir/*.eml") ?: [''])[0]);
+    assert_true(str_contains($eml, 'Subject: [TEST] Faktura 1'), 'subject prefixed');
+});
