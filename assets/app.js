@@ -882,6 +882,16 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
   const KEY = 'bk-ai-' + panel.dataset.tenant;
   let history = [];
   try { history = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (_) { history = []; }
+  let convId = parseInt(sessionStorage.getItem(KEY + '-conv') || '0', 10) || null;
+  let listing = false;
+  const api = (path, body) => fetch(BK.base + '/api/assistant' + path, body === undefined
+    ? { credentials: 'same-origin', headers: { Accept: 'application/json' } }
+    : { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf }, body: JSON.stringify(body) });
+  // Remember on the server that a proposal card was used, so it shows as done when the conversation is reopened.
+  function markApplied(p, ctx) {
+    p.applied = true; save();
+    if (convId && ctx && ctx.idx != null) api('/conversations/' + convId + '/applied', { message: ctx.idx, proposal: ctx.i }).catch(() => {});
+  }
   let busy = false;
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -934,18 +944,18 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     return html;
   }
 
-  function bubble(role, text, drafts) {
+  function bubble(role, text, drafts, idx) {
     const b = document.createElement('div');
     b.className = 'ai-msg ai-' + role;
     if (role === 'user') b.textContent = text;
     else b.innerHTML = md(text);
-    (drafts || []).forEach((p) => b.appendChild(proposalCard(p)));
+    (drafts || []).forEach((p, i) => b.appendChild(proposalCard(p, { idx, i })));
     log.appendChild(b);
     log.scrollTop = log.scrollHeight;
     return b;
   }
 
-  function openingCard(p) {
+  function openingCard(p, ctx) {
     const c = document.createElement('div');
     c.className = 'ai-proposal';
     let html = '<div class="ai-prop-head"><span class="ai-draft-badge">' + esc(L.opening_proposal) + '</span><span>' + esc(p.year) + '</span></div>'
@@ -968,8 +978,8 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || res.statusText);
         btn.textContent = '✓ ' + L.opening_applied;
-        p.applied = true; save();
-        location.href = json.url;
+        markApplied(p, ctx);
+        setTimeout(() => { location.href = json.url; }, 150);
       } catch (e) {
         btn.disabled = false;
         const err = document.createElement('div'); err.className = 'ai-prop-err'; err.textContent = (L.error || 'Error') + ': ' + e.message;
@@ -980,8 +990,8 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     return c;
   }
 
-  function proposalCard(p) {
-    if (p.kind === 'opening') return openingCard(p);
+  function proposalCard(p, ctx) {
+    if (p.kind === 'opening') return openingCard(p, ctx);
     const c = document.createElement('div');
     c.className = 'ai-proposal';
     let html = '<div class="ai-prop-head"><span class="ai-draft-badge">' + esc(L.proposal) + '</span><span>' + esc(p.date) + '</span></div>'
@@ -1001,7 +1011,7 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
       const ed = window.BKEditor;
       if (ed && ed.canFill) {
         if (ed.fill(p)) {
-          btn.textContent = '✓ ' + L.filled; btn.disabled = true;
+          btn.textContent = '✓ ' + L.filled; btn.disabled = true; markApplied(p, ctx);
           if (window.matchMedia('(max-width: 640px)').matches) close();
         }
         return;
@@ -1016,17 +1026,20 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error || res.statusText);
         if (window.matchMedia('(max-width: 640px)').matches) close();
-        location.href = json.url;
+        markApplied(p, ctx);
+        setTimeout(() => { location.href = json.url; }, 150);
       } catch (e) {
         btn.disabled = false;
         const err = document.createElement('div'); err.className = 'ai-prop-err'; err.textContent = (L.error || 'Error') + ': ' + e.message;
         c.appendChild(err);
       }
     });
+    if (p.applied) { btn.textContent = '✓ ' + L.filled; btn.disabled = true; }
     return c;
   }
 
   function render() {
+    listing = false; panel.classList.remove('ai-listing');
     log.innerHTML = '';
     bubble('assistant', L.hello);
     if (!history.length) {
@@ -1040,14 +1053,75 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
       });
       log.appendChild(s);
     }
-    history.forEach((h) => bubble(h.role, h.text, h.drafts));
+    history.forEach((h) => bubble(h.role, h.text, h.drafts, h.idx));
   }
 
-  function save() { try { sessionStorage.setItem(KEY, JSON.stringify(history.slice(-30))); } catch (_) { /* full */ } }
+  function save() {
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(history.slice(-60)));
+      if (convId) sessionStorage.setItem(KEY + '-conv', String(convId)); else sessionStorage.removeItem(KEY + '-conv');
+    } catch (_) { /* full */ }
+  }
+
+  // Saved conversations: list, open, delete.
+  const fmtDate = (s) => { const d = new Date(String(s).replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleString(BK.locale === 'en' ? 'en-GB' : 'sv-SE', { dateStyle: 'medium', timeStyle: 'short' }); };
+  async function showList() {
+    if (busy) return;
+    listing = true; panel.classList.add('ai-listing');
+    log.innerHTML = '<div class="ai-hist-head"><strong>' + esc(L.history) + '</strong><button type="button" class="btn btn-ghost btn-sm" data-hist-back>← ' + esc(L.back) + '</button></div><div class="ai-hist-list"><div class="ai-msg ai-assistant ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span></div></div>';
+    log.querySelector('[data-hist-back]').addEventListener('click', render);
+    const box = log.querySelector('.ai-hist-list');
+    try {
+      const res = await api('/conversations');
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || res.statusText);
+      if (!listing) return;
+      box.innerHTML = '';
+      if (!json.conversations.length) { box.innerHTML = '<p class="muted ai-hist-empty">' + esc(L.history_empty) + '</p>'; return; }
+      json.conversations.forEach((c) => {
+        const row = document.createElement('div');
+        row.className = 'ai-hist-item' + (c.id === convId ? ' is-current' : '');
+        row.innerHTML = '<button type="button" class="ai-hist-open"><span class="ai-hist-title">' + esc(c.title || '…') + '</span><span class="ai-hist-meta">' + esc(fmtDate(c.updated_at)) + ' · ' + Math.ceil(c.messages / 2) + ' ' + esc(Math.ceil(c.messages / 2) === 1 ? L.question : L.questions) + '</span></button>'
+          + '<button type="button" class="ai-hist-del" title="' + esc(L.delete) + '" aria-label="' + esc(L.delete) + '">🗑</button>';
+        row.querySelector('.ai-hist-open').addEventListener('click', () => openConversation(c.id));
+        row.querySelector('.ai-hist-del').addEventListener('click', async () => {
+          if (!confirmDelete(row)) return;
+          await api('/conversations/' + c.id + '/delete', {});
+          if (c.id === convId) { convId = null; history = []; save(); }
+          row.remove();
+          if (!box.children.length) box.innerHTML = '<p class="muted ai-hist-empty">' + esc(L.history_empty) + '</p>';
+        });
+        box.appendChild(row);
+      });
+    } catch (e) {
+      box.innerHTML = '<p class="ai-prop-err">' + esc((L.error || 'Error') + ': ' + e.message) + '</p>';
+    }
+  }
+  // Two-step delete inside the row (no browser dialog).
+  function confirmDelete(row) {
+    if (row.classList.contains('confirm')) return true;
+    row.classList.add('confirm');
+    row.querySelector('.ai-hist-del').textContent = L.delete_confirm;
+    setTimeout(() => { row.classList.remove('confirm'); const b = row.querySelector('.ai-hist-del'); if (b) b.textContent = '🗑'; }, 3500);
+    return false;
+  }
+  async function openConversation(id) {
+    try {
+      const res = await api('/conversations/' + id);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || res.statusText);
+      convId = json.id;
+      history = json.messages.map((m, i) => (m.role === 'assistant' ? Object.assign({}, m, { idx: i }) : m));
+      save(); render(); input.focus();
+    } catch (e) {
+      const b = bubble('assistant', (L.error || 'Error') + ': ' + e.message); b.classList.add('ai-error');
+    }
+  }
 
   async function ask(text) {
     text = text.trim();
     if (!text || busy) return;
+    if (listing) render();
     busy = true; send.disabled = true;
     log.querySelector('.ai-suggest')?.remove();
     const prior = history.map((h) => ({ role: h.role, text: h.text + (h.drafts || []).map((p) => p.kind === 'opening'
@@ -1066,14 +1140,15 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
       const res = await fetch(BK.base + '/api/assistant', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
-        body: JSON.stringify({ message: text, history: prior, page: { path: location.pathname.replace(BK.base, '') + location.search, title: document.title, heading: h1 ? h1.textContent.trim() : '' } }),
+        body: JSON.stringify({ message: text, conversation_id: convId, history: convId ? [] : prior, page: { path: location.pathname.replace(BK.base, '') + location.search, title: document.title, heading: h1 ? h1.textContent.trim() : '' } }),
       });
       let json = {};
       try { json = await res.json(); } catch (_) { /* ignore */ }
       wait.remove();
       if (!res.ok) throw new Error(json.error || res.statusText);
-      history.push({ role: 'assistant', text: json.reply, drafts: json.proposals || [] });
-      bubble('assistant', json.reply, json.proposals);
+      if (json.conversation_id) convId = json.conversation_id;
+      history.push({ role: 'assistant', text: json.reply, drafts: json.proposals || [], idx: json.message_index });
+      bubble('assistant', json.reply, json.proposals, json.message_index);
     } catch (e) {
       wait.remove();
       history.pop();
@@ -1096,7 +1171,8 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
 
   fab.addEventListener('click', () => (panel.hidden ? open() : close()));
   panel.querySelector('[data-ai-close]').addEventListener('click', close);
-  panel.querySelector('[data-ai-new]').addEventListener('click', () => { history = []; save(); render(); input.focus(); });
+  panel.querySelector('[data-ai-new]').addEventListener('click', () => { history = []; convId = null; save(); render(); input.focus(); });
+  panel.querySelector('[data-ai-history]').addEventListener('click', () => (listing ? render() : showList()));
   form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
   input.addEventListener('input', grow);
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input.value); } });

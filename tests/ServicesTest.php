@@ -418,3 +418,27 @@ test('modules: paths map to Bokföring/Fakturering, and a switched-off module is
     assert_true(!App\Core\Tenant::hasModule('bookkeeping'), 'bookkeeping off');
     assert_eq('invoices', App\Core\Tenant::homePath());
 });
+
+test('AI conversations are saved per company and user, with proposal state', function () {
+    $a = make_company();
+    $uid = (int) Auth::id();
+    $other = Db::insert('bookkeeping_users', ['auth_subject' => 'test|2', 'email' => 'other@example.com', 'name' => 'Other']);
+    $b = TenantService::create(['name' => 'Annat AB', 'org_nr' => '556036-0793', 'vat_registered' => '1', 'vat_period' => 'quarter'], $uid, 2026);
+    $C = App\Services\AiConversationService::class;
+    $prop = ['kind' => 'opening', 'year' => '2026', 'changes' => [['account' => 2099, 'current' => '0.00', 'new' => '-10.00']]];
+    $id = $C::append($a, $uid, null, "Varför   går IB\ninte ihop?", 'Därför.', [$prop]);
+    assert_eq($id, $C::append($a, $uid, $id, 'Och nu?', 'Nu stämmer det.', []));
+    $conv = $C::find($a, $uid, $id);
+    assert_eq('Varför går IB inte ihop?', $conv['title']);
+    assert_eq(4, count($conv['messages']));
+    assert_eq(null, $C::find($a, $other, $id), 'other user cannot read');
+    assert_eq(null, $C::find($b, $uid, $id), 'other company cannot read');
+    assert_eq([], $C::list($b, $uid));
+    assert_eq(1, count($C::list($a, $uid)));
+    $C::markApplied($a, $uid, $id, 1, 0);
+    $hist = $C::historyForModel($C::find($a, $uid, $id)['messages']);
+    assert_true(str_contains($hist[1]['text'], 'APPLIED by the user'), 'applied state passed to the model');
+    assert_true(!$C::delete($a, $other, $id), 'other user cannot delete');
+    assert_true($C::delete($a, $uid, $id));
+    assert_eq([], $C::list($a, $uid));
+});

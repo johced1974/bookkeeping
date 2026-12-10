@@ -51,6 +51,7 @@ $draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SEL
 <title><?= e(($title ?? '') !== '' ? $title . ' · ' : '') ?>Cass Bookkeeping</title>
 <link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('bokslut.css')) ?>">
 <meta name="csrf-token" content="<?= e(App\Core\Csrf::token()) ?>">
 </head>
 <body<?= $adminMode ? ' class="admin-mode"' : '' ?>>
@@ -83,6 +84,7 @@ $draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SEL
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <a class="nav-item<?= $active('/bokslut') ?>" href="<?= e(url('bokslut')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.bokslut')) ?></a>
       <?php endif; ?>
       <?php if ($modInv): ?>
       <div class="nav-label"><?= e(t('nav.invoicing')) ?></div>
@@ -202,10 +204,11 @@ $draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SEL
 <?php if (\App\Services\ReceiptAiService::enabled() && Tenant::hasModule('bookkeeping')): ?>
 <button type="button" class="ai-fab" data-ai-open aria-controls="ai-panel" aria-expanded="false"><span class="ai-spark">✦</span><span class="ai-fab-label"><?= e(t('assistant.open')) ?></span></button>
 <aside class="ai-panel" id="ai-panel" hidden aria-label="<?= e(t('assistant.title')) ?>" data-tenant="<?= (int) Tenant::id() ?>"
-  data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'proposal' => t('assistant.proposal'), 'fill' => t('assistant.fill'), 'filled' => t('assistant.filled'), 'fill_hint' => t('assistant.fill_hint'), 'participants' => t('editor.rep_participants'), 'purpose' => t('editor.rep_purpose'), 'missing' => t('assistant.missing'), 'opening_proposal' => t('assistant.opening_proposal'), 'apply_opening' => t('assistant.apply_opening'), 'opening_applied' => t('assistant.opening_applied'), 'opening_hint' => t('assistant.opening_hint'), 'ib_current' => t('assistant.ib_current'), 'ib_new' => t('assistant.ib_new'), 'suggest' => [t('assistant.s2'), t('assistant.s5'), t('assistant.s1'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">
+  data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'proposal' => t('assistant.proposal'), 'fill' => t('assistant.fill'), 'filled' => t('assistant.filled'), 'fill_hint' => t('assistant.fill_hint'), 'participants' => t('editor.rep_participants'), 'purpose' => t('editor.rep_purpose'), 'missing' => t('assistant.missing'), 'opening_proposal' => t('assistant.opening_proposal'), 'apply_opening' => t('assistant.apply_opening'), 'opening_applied' => t('assistant.opening_applied'), 'opening_hint' => t('assistant.opening_hint'), 'ib_current' => t('assistant.ib_current'), 'ib_new' => t('assistant.ib_new'), 'history' => t('assistant.history'), 'back' => t('assistant.back'), 'history_empty' => t('assistant.history_empty'), 'questions' => t('assistant.questions'), 'question' => t('assistant.question'), 'delete' => t('assistant.delete'), 'delete_confirm' => t('assistant.delete_confirm'), 'suggest' => [t('assistant.s2'), t('assistant.s5'), t('assistant.s1'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">
   <header class="ai-head">
     <span class="ai-avatar">✦</span>
     <div class="ai-head-text"><strong><?= e(t('assistant.title')) ?></strong><span><?= e(Tenant::current()['name']) ?></span></div>
+    <button type="button" class="ai-icon-btn ai-icon-hist" data-ai-history title="<?= e(t('assistant.history')) ?>" aria-label="<?= e(t('assistant.history')) ?>">☰</button>
     <button type="button" class="ai-icon-btn" data-ai-new title="<?= e(t('assistant.new')) ?>" aria-label="<?= e(t('assistant.new')) ?>">↺</button>
     <button type="button" class="ai-icon-btn" data-ai-close title="<?= e(t('assistant.close')) ?>" aria-label="<?= e(t('assistant.close')) ?>">×</button>
   </header>
