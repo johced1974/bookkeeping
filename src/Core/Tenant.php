@@ -83,6 +83,38 @@ final class Tenant
         return self::$tenant;
     }
 
+    public const MODULES = ['bookkeeping', 'invoicing'];
+
+    /** Is the module (bookkeeping | invoicing) switched on for the open company? Missing column = on. */
+    public static function hasModule(string $module): bool
+    {
+        return self::$tenant !== null && (int) (self::$tenant['module_' . $module] ?? 1) === 1;
+    }
+
+    /** Which module a path belongs to, or null when it belongs to neither (company settings, admin, login…). */
+    public static function moduleForPath(string $path): ?string
+    {
+        $p = '/' . trim($path, '/');
+        foreach (['/invoices', '/customers', '/products', '/api/invoices', '/api/customers', '/api/products'] as $pre) {
+            if ($p === $pre || str_starts_with($p, $pre . '/')) {
+                return 'invoicing';
+            }
+        }
+        foreach (['/vouchers', '/accounts', '/years', '/year', '/reports', '/sie', '/bokslut', '/company/api', '/api/v1/vouchers', '/api/v1/accounts',
+                  '/api/vouchers', '/api/accounts', '/api/attachments', '/api/ai', '/api/assistant'] as $pre) {
+            if ($p === $pre || str_starts_with($p, $pre . '/')) {
+                return 'bookkeeping';
+            }
+        }
+        return null;
+    }
+
+    /** First page of the open company: the dashboard, or invoices when only invoicing is on. */
+    public static function homePath(): string
+    {
+        return !self::hasModule('bookkeeping') && self::hasModule('invoicing') ? 'invoices' : '/';
+    }
+
     public static function has(): bool
     {
         return self::$tenant !== null;

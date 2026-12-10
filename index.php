@@ -41,7 +41,14 @@ try {
         Tenant::resolve();
     }
     $router = require __DIR__ . '/routes.php';
-    $res = $router->dispatch($req);
+    if (!$isApi && Tenant::has()) {
+        if ($req->path === '/' && !Tenant::hasModule('bookkeeping')) {
+            $res = Response::redirect(url(Tenant::homePath() === '/' ? 'company' : Tenant::homePath()));
+        } elseif (($mod = Tenant::moduleForPath($req->path)) && !Tenant::hasModule($mod)) {
+            throw new HttpException(404, t('module.off', ['module' => t('module.' . $mod)]));
+        }
+    }
+    $res ??= $router->dispatch($req);
 } catch (ValidationException $e) {
     if ($req->wantsJson() || str_starts_with($req->path, '/api/')) {
         $res = Response::json(['error' => $e->translated(), 'code' => $e->messageKey], 422);

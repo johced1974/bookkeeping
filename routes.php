@@ -160,6 +160,7 @@ $r->post('/admin/clients', [Admin::class, 'createClient']);
 $r->post('/admin/clients/{id}/status', [Admin::class, 'clientStatus']);
 $r->post('/admin/tenants/{id}/status', [Admin::class, 'tenantStatus']);
 $r->post('/admin/tenants/{id}/enter', [Admin::class, 'enterTenant']);
+$r->post('/admin/tenants/{id}/modules', [Admin::class, 'tenantModule']);
 $r->post('/admin/users/{id}/toggle-admin', [Admin::class, 'toggleAdmin']);
 $r->post('/admin/users/{id}/toggle-active', [Admin::class, 'toggleActive']);
 $r->post('/admin/migrate', [Admin::class, 'migrate']);

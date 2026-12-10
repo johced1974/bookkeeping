@@ -32,6 +32,9 @@ final class ApiController extends Controller
         $this->key = $key;
         $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$key['tenant_id']]);
         Tenant::set($tenant, $key['allow_post'] ? 'bookkeeper' : 'readonly');
+        if (($mod = Tenant::moduleForPath($r->path)) && !Tenant::hasModule($mod)) {
+            throw new HttpException(403, 'The ' . $mod . ' module is not enabled for this company');
+        }
         \App\Core\Auth::actAs(null);
     }
 
