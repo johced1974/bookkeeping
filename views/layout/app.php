@@ -81,6 +81,11 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <div class="nav-label"><?= e(t('nav.invoicing')) ?></div>
+      <a class="nav-item<?= $active('/invoices') && !str_starts_with($path, '/invoices/settings') ? ' active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.invoices')) ?></a>
+      <a class="nav-item<?= $active('/customers') ?>" href="<?= e(url('customers')) ?>"><i class="ico ico-users"></i><?= e(t('nav.customers')) ?></a>
+      <a class="nav-item<?= $active('/products') ?>" href="<?= e(url('products')) ?>"><i class="ico ico-list"></i><?= e(t('nav.products')) ?></a>
+      <?php if (App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/invoices/settings') ?>" href="<?= e(url('invoices/settings')) ?>"><i class="ico ico-building"></i><?= e(t('nav.invoice_settings')) ?></a><?php endif; ?>
       <div class="nav-label"><?= e(t('nav.reports')) ?></div>
       <a class="nav-item<?= $active('/reports/vat') ?>" href="<?= e(url('reports/vat')) ?>"><i class="ico ico-pct"></i><?= e(t('nav.vat')) ?></a>
       <a class="nav-item<?= $path === '/reports' || (str_starts_with($path, '/reports/') && !str_starts_with($path, '/reports/vat')) ? ' active' : '' ?>" href="<?= e(url('reports')) ?>"><i class="ico ico-chart"></i><?= e(t('nav.reports_all')) ?></a>

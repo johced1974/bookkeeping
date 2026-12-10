@@ -33,7 +33,12 @@ final class I18n
     {
         if (!isset(self::$cache[$locale])) {
             $file = App::root() . "/lang/$locale.php";
-            self::$cache[$locale] = is_file($file) ? require $file : [];
+            $dict = is_file($file) ? require $file : [];
+            // Module dictionaries in lang/{locale}/*.php (e.g. invoicing) are merged on top.
+            foreach (glob(App::root() . "/lang/$locale/*.php") ?: [] as $extra) {
+                $dict = array_merge($dict, require $extra);
+            }
+            self::$cache[$locale] = $dict;
         }
         return self::$cache[$locale];
     }

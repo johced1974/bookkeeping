@@ -38,6 +38,20 @@ return [
     'allow_self_signup' => false,
     'super_admin_emails' => [],
 
+    // Outgoing e-mail for invoices. one.com: create a mailbox (e.g. faktura@yourdomain.se), then
+    // host send.one.com, port 465 + 'ssl' (or 587 + 'tls'), user/from = that address, pass = its password.
+    // transport: 'smtp' | 'mail' (PHP mail()) | 'log' (writes .eml files to storage/logs/mail, for testing)
+    'mail' => [
+        'transport' => 'smtp',
+        'host' => '',
+        'port' => 465,
+        'secure' => 'ssl',
+        'user' => '',
+        'pass' => '',
+        'from_email' => '',
+        'from_name' => 'Cass Bookkeeping',
+    ],
+
     // Where attachments are stored. Keep it outside the web root if the host allows.
     'storage_path' => __DIR__ . '/storage',
 ];

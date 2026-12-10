@@ -8,6 +8,7 @@ use App\Controllers\AuthController as AuthC;
 use App\Controllers\ClientController as Cl;
 use App\Controllers\CompanyController as Co;
 use App\Controllers\DashboardController as Dash;
+use App\Controllers\InvoiceController as Inv;
 use App\Controllers\ReportController as Rep;
 use App\Controllers\SieController as Sie;
 use App\Controllers\VoucherController as V;
@@ -89,6 +90,33 @@ $r->get('/sie/export', [Sie::class, 'export']);
 $r->post('/sie/preview', [Sie::class, 'preview']);
 $r->post('/sie/import', [Sie::class, 'import']);
 $r->post('/sie/cancel', [Sie::class, 'cancel']);
+
+// Invoicing (kundfakturor, kunder, produkter)
+$r->get('/invoices', [Inv::class, 'index']);
+$r->get('/invoices/new', [Inv::class, 'create']);
+$r->get('/invoices/settings', [Inv::class, 'settings']);
+$r->post('/invoices/settings', [Inv::class, 'saveSettings']);
+$r->get('/invoices/{id}', [Inv::class, 'show']);
+$r->get('/invoices/{id}/pdf', [Inv::class, 'pdf']);
+$r->get('/invoices/{id}/preview', [Inv::class, 'preview']);
+$r->post('/invoices/{id}/issue', [Inv::class, 'issue']);
+$r->post('/invoices/{id}/delete', [Inv::class, 'delete']);
+$r->post('/invoices/{id}/payment', [Inv::class, 'payment']);
+$r->post('/invoices/{id}/credit', [Inv::class, 'credit']);
+$r->post('/invoices/{id}/email', [Inv::class, 'email']);
+$r->post('/invoices/{id}/mark-sent', [Inv::class, 'markSent']);
+$r->post('/api/invoices', [Inv::class, 'apiCreate']);
+$r->post('/api/invoices/{id}', [Inv::class, 'apiSave']);
+// Customer's personal invoice link (no login; views and downloads are logged)
+$r->get('/i/{token}', [\App\Controllers\PublicInvoiceController::class, 'show']);
+$r->get('/i/{token}/pdf', [\App\Controllers\PublicInvoiceController::class, 'pdf']);
+$r->get('/i/{token}/p.gif', [\App\Controllers\PublicInvoiceController::class, 'pixel']);
+$r->get('/customers', [Inv::class, 'customers']);
+$r->post('/customers', [Inv::class, 'saveCustomer']);
+$r->post('/api/customers', [Inv::class, 'apiCustomer']);
+$r->get('/products', [Inv::class, 'products']);
+$r->post('/products', [Inv::class, 'saveProduct']);
+$r->post('/api/products', [Inv::class, 'apiProduct']);
 
 $r->get('/company/api', [Api::class, 'keys']);
 $r->post('/company/api', [Api::class, 'createKey']);
