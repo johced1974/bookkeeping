@@ -296,13 +296,14 @@ $t += [
     'assistant.hello' => 'Hi! I can answer questions about {company}: balances, vouchers, reports and VAT. I can also explain bookkeeping rules and create draft vouchers that you review and post yourself.',
     'assistant.foot' => 'AI can be wrong. It only sees the open company and never posts anything.', 'assistant.no_answer' => 'I could not produce an answer. Try asking in another way.',
     'assistant.draft_created' => 'Draft created', 'assistant.open_draft' => 'Open and review', 'assistant.error' => 'Something went wrong',
-    'assistant.s1' => 'How is this year going compared with last year?', 'assistant.s2' => 'What is the balance on the business account (1930)?', 'assistant.s3' => 'How much VAT do we owe for last quarter?', 'assistant.s4' => 'How do I book an expense paid with a private card?',
+    'assistant.s1' => 'How is this year going compared with last year?', 'assistant.s2' => 'Do the books look right this year? Run a check.', 'assistant.s3' => 'How much VAT do we owe for last quarter?', 'assistant.s4' => 'How do I book an expense paid with a private card?',
     'ai.limit_reached' => 'Your AI budget for this month is used up. It resets next month (ask the administrator to raise it).',
     'audit.action.ai_chat' => 'AI assistant', 'audit.action.ai_draft' => 'Draft from the AI assistant',
     'editor.rep_title' => 'Entertainment: participants and purpose', 'editor.rep_hint' => 'The Swedish Tax Agency requires who took part and why, otherwise the deduction can be denied.',
     'editor.rep_participants' => 'Participants', 'editor.rep_participants_ph' => 'Names and companies, e.g. Anna Svensson (Customer AB), Per Ek (own company)',
     'editor.rep_purpose' => 'Purpose', 'editor.rep_purpose_ph' => 'E.g. business meeting about a new contract with Customer AB',
     'editor.rep_missing' => 'This voucher is for entertainment (representation) but participants or purpose is missing. The deduction may be denied. Post anyway?',
+    'assistant.s5' => 'Does this year\'s opening balance match last year\'s closing?', 'assistant.opening_proposal' => 'Suggested: change opening balances', 'assistant.apply_opening' => 'Yes, change IB', 'assistant.opening_applied' => 'IB changed', 'assistant.opening_hint' => 'Saved as the year\'s new opening balances. You can change them again under Fiscal years.', 'assistant.ib_current' => 'Now', 'assistant.ib_new' => 'New', 'assistant.opening_invalid' => 'The suggestion cannot be applied: {error}',
     'assistant.proposal' => 'Suggested voucher', 'assistant.fill' => 'Yes, fill in', 'assistant.filled' => 'Filled in', 'assistant.fill_hint' => 'You check it and click Post yourself.', 'assistant.missing' => 'missing',
 ];
 return $t;

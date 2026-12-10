@@ -35,4 +35,13 @@ final class AssistantController extends Controller
         $id = AssistantService::createDraftFromProposal(Tenant::id(), (array) ($r->post['proposal'] ?? []));
         return Response::json(['id' => $id, 'url' => url('vouchers/' . $id)]);
     }
+
+    /** Apply an IB correction the assistant proposed (re-validated on the server). */
+    public function applyOpening(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $yid = AssistantService::applyOpeningProposal(Tenant::id(), (int) ($r->post['year_id'] ?? 0), (array) ($r->post['changes'] ?? []));
+        return Response::json(['url' => url('years/' . $yid . '/opening')]);
+    }
 }
