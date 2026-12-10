@@ -98,3 +98,10 @@ body.ar-doc { margin: 0; background: #e2e8f0; font: 11pt/1.5 Georgia, "Times New
   @page { size: A4; margin: 20mm; }
 }
 .card h3 { margin: 18px 0 8px; font-size: 14px; }
+.bk-drop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 16px; border: 2px dashed #c7d2fe; border-radius: 14px; background: linear-gradient(135deg, #f5f7ff 0%, #faf5ff 100%); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+.bk-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.bk-drop.over, .bk-drop:hover { border-color: #6366f1; background: #eef2ff; }
+.bk-drop.has-files { border-style: solid; border-color: #818cf8; }
+.bk-drop-ico { font-size: 26px; }
+.bk-reading { padding: 8px 12px; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: 13px; margin: 0; }
+.bk-reading.err { background: #fef2f2; color: #b91c1c; }

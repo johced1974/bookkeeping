@@ -156,34 +156,45 @@ final class BokslutController extends Controller
         if (!$list) {
             throw new ValidationException('closing.upload_none');
         }
-        $periodEnd = $this->date($r->input('period_end'), '') ?: null;
         $ids = [];
+        $failed = [];
         foreach ($list as $f) {
-            if (($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
-                throw new ValidationException('error.attachment_size');
+            try {
+                if (($f['error'] ?? 1) !== UPLOAD_ERR_OK) {
+                    throw new ValidationException('error.attachment_size');
+                }
+                $ids[] = ClosingService::upload(Tenant::id(), $f['tmp_name'], (string) $f['name']);
+            } catch (ValidationException $e) {
+                $failed[] = $f['name'] . ': ' . $e->translated();
             }
-            $ids[] = ClosingService::upload(Tenant::id(), $f['tmp_name'], (string) $f['name'], $periodEnd);
         }
-        // Read annual reports with AI straight away when it is available (one at a time keeps the request short).
-        $read = 0;
-        if (ReceiptAiService::enabled() && $r->input('read_now')) {
-            foreach ($ids as $id) {
+        foreach ($failed as $msg) {
+            \App\Core\Flash::add('error', $msg);
+        }
+        // Annual reports are read by AI one at a time from the page (each can take up to a minute).
+        $toRead = [];
+        if (ReceiptAiService::enabled()) {
+            foreach (array_unique($ids) as $id) {
                 $d = ClosingService::document(Tenant::id(), $id);
                 if ($d && $d['kind'] === 'annual_report' && !$d['extracted']) {
-                    ClosingService::extractWithAi(Tenant::id(), $id);
-                    $read++;
+                    $toRead[] = $id;
                 }
             }
         }
-        $this->flash($read ? 'closing.uploaded_read' : 'closing.uploaded', ['count' => count($ids)]);
-        return $this->redirect('bokslut/archive');
+        if ($ids) {
+            $this->flash('closing.uploaded', ['count' => count(array_unique($ids))]);
+        }
+        return $this->redirect('bokslut/archive', $toRead ? ['read' => implode(',', $toRead)] : []);
     }
 
     public function read(Request $r): Response
     {
         $this->tenant();
         Tenant::requireWrite();
-        ClosingService::extractWithAi(Tenant::id(), $this->intParam($r, 'id'));
+        $x = ClosingService::extractWithAi(Tenant::id(), $this->intParam($r, 'id'));
+        if ($r->wantsJson()) {
+            return Response::json(['ok' => true, 'period_end' => $x['period_end'] ?? null, 'company' => $x['company_name'] ?? '']);
+        }
         $this->flash('closing.read_done');
         return $this->redirect('bokslut/archive', ['open' => $this->intParam($r, 'id')]);
     }

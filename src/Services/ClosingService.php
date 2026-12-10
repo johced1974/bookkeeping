@@ -317,6 +317,10 @@ final class ClosingService
             throw new ValidationException('closing.upload_type');
         }
         $sha = hash_file('sha256', $tmpPath);
+        // The same file uploaded twice: keep the first.
+        if ($existing = Db::value('SELECT id FROM bookkeeping_closing_documents WHERE tenant_id = ? AND sha256 = ?', [$tenantId, $sha])) {
+            return (int) $existing;
+        }
         $rel = $tenantId . '/' . $sha . '.' . self::TYPES[$mime];
         $abs = self::dir() . '/' . $rel;
         if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0750, true) && !is_dir(dirname($abs))) {
@@ -340,6 +344,8 @@ final class ClosingService
         if ($periodEnd !== null && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $periodEnd)) {
             $periodEnd = null;
         }
+        // Until the AI has read the document, guess the period from the file name ("…bokslut-2021-12.pdf", "ÅR 2023.pdf").
+        $periodEnd ??= self::periodFromName($originalName);
         $name = mb_substr(basename(str_replace('\\', '/', $originalName)), 0, 255) ?: 'file';
         $id = Db::insert('bookkeeping_closing_documents', [
             'tenant_id' => $tenantId, 'period_start' => $start, 'period_end' => $periodEnd, 'kind' => $kind,
@@ -348,6 +354,18 @@ final class ClosingService
         ]);
         Audit::log($tenantId, 'closing_document', $id, 'uploaded', null, ['name' => $name, 'kind' => $kind]);
         return $id;
+    }
+
+    /** Fiscal year end guessed from a file name: YYYY-MM -> last day of that month, a lone year -> 31 December. */
+    public static function periodFromName(string $name): ?string
+    {
+        if (preg_match('/(?<!\d)(20\d{2})[-_ .]?(0[1-9]|1[0-2])(?!\d)/', $name, $m)) {
+            return (new \DateTimeImmutable("$m[1]-$m[2]-01"))->modify('last day of this month')->format('Y-m-d');
+        }
+        if (preg_match_all('/(?<!\d)(20\d{2})(?!\d)/', $name, $m) && count(array_unique($m[1])) === 1) {
+            return $m[1][0] . '-12-31';
+        }
+        return null;
     }
 
     public static function deleteDocument(int $tenantId, int $id): void

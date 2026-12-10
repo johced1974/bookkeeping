@@ -14,13 +14,14 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
 <section class="card bk-upload">
   <h2><?= e(t('closing.upload_previous')) ?></h2>
   <p class="muted"><?= e(t('closing.upload_help')) ?></p>
-  <form method="post" action="<?= e(url('bokslut/archive')) ?>" enctype="multipart/form-data" class="stack" data-busy="<?= e(t('closing.reading')) ?>">
+  <form method="post" action="<?= e(url('bokslut/archive')) ?>" enctype="multipart/form-data" class="stack" id="bk-upload-form">
     <?= csrf_field() ?>
-    <input type="file" name="files[]" multiple required accept="application/pdf,image/*,.sru,.SRU,text/plain">
-    <div class="inline-form">
-      <label class="field"><span><?= e(t('closing.period_end')) ?></span><input type="date" name="period_end" value="<?= e($defaultEnd) ?>"></label>
-      <?php if ($ai): ?><label class="check"><input type="checkbox" name="read_now" value="1" checked> <?= e(t('closing.read_now')) ?></label><?php endif; ?>
-    </div>
+    <label class="bk-drop" id="bk-drop">
+      <input type="file" name="files[]" multiple required accept="application/pdf,image/*,.sru,.SRU,text/plain">
+      <span class="bk-drop-ico">📥</span>
+      <strong><?= e(t('closing.drop_title')) ?></strong>
+      <span class="muted small" data-drop-text><?= e(t('closing.drop_sub')) ?></span>
+    </label>
     <?php if (!$ai): ?><p class="muted small"><?= e(t('closing.ai_off')) ?></p><?php endif; ?>
     <button class="btn btn-primary">⬆ <?= e(t('closing.upload_btn')) ?></button>
   </form>
@@ -31,8 +32,9 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
   <section class="card"><p class="muted"><?= e(t('closing.no_docs')) ?></p></section>
 <?php endif; ?>
 
+<?php $reading = array_map('intval', array_filter(explode(',', (string) ($_GET['read'] ?? '')))); ?>
 <?php foreach ($docs as $doc): $x = $doc['extracted']; ?>
-<section class="card bk-doc">
+<section class="card bk-doc" data-doc="<?= (int) $doc['id'] ?>">
   <div class="card-head">
     <div>
       <h2><?= $doc['kind'] === 'sru' ? '🧾' : '📄' ?> <?= e($doc['original_name']) ?></h2>
@@ -52,7 +54,9 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
       <?php endif; ?>
     </div>
   </div>
-  <?php if (!$x): ?>
+  <?php if (!$x && in_array((int) $doc['id'], $reading, true)): ?>
+    <p class="bk-reading" data-read-status>⏳ <?= e(t('closing.reading_queued')) ?></p>
+  <?php elseif (!$x): ?>
     <p class="muted"><?= e(t($doc['kind'] === 'annual_report' ? 'closing.not_read' : 'closing.not_parsed')) ?></p>
   <?php elseif (($x['source'] ?? '') === 'sru'): ?>
     <details<?= $open === (int) $doc['id'] ? ' open' : '' ?>><summary><?= e(t('closing.sru_summary', ['forms' => implode(', ', array_keys($x['sru']['forms'])), 'period' => $x['sru']['period'] ?? '?'])) ?></summary>
@@ -89,9 +93,48 @@ $defaultEnd = (new DateTimeImmutable($year['start_date']))->modify('-1 day')->fo
 </section>
 <?php endforeach; ?>
 <script>
-document.querySelectorAll('form[data-busy]').forEach(function (f) {
-  f.addEventListener('submit', function () {
-    var b = f.querySelector('button'); if (b) { b.disabled = true; b.textContent = '⏳ ' + f.dataset.busy; }
+(function () {
+  document.querySelectorAll('form[data-busy]').forEach(function (f) {
+    f.addEventListener('submit', function () {
+      var b = f.querySelector('button'); if (b) { b.disabled = true; b.textContent = '⏳ ' + f.dataset.busy; }
+    });
   });
-});
+  var drop = document.getElementById('bk-drop');
+  if (drop) {
+    var input = drop.querySelector('input'), text = drop.querySelector('[data-drop-text]');
+    input.addEventListener('change', function () {
+      var names = Array.prototype.map.call(input.files, function (f) { return f.name; });
+      if (names.length) { text.textContent = names.join(', '); drop.classList.add('has-files'); }
+    });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('over'); }); });
+    document.getElementById('bk-upload-form').addEventListener('submit', function (e) {
+      var b = this.querySelector('button'); b.disabled = true; b.textContent = '⏳ ' + <?= json_encode(t('closing.uploading')) ?>;
+    });
+  }
+  // Read the uploaded annual reports with AI, one at a time.
+  var queue = <?= json_encode(array_values($reading)) ?>;
+  if (!queue.length) { return; }
+  var msgs = { reading: <?= json_encode('⏳ ' . t('closing.reading')) ?>, done: <?= json_encode('✓ ' . t('closing.read_done')) ?>, failed: <?= json_encode(t('closing.read_failed')) ?> };
+  var failed = false;
+  (function next() {
+    var id = queue.shift();
+    if (id === undefined) {
+      if (!failed) { location.replace(<?= json_encode(url('bokslut/archive')) ?>); }
+      return;
+    }
+    var el = document.querySelector('[data-doc="' + id + '"] [data-read-status]');
+    if (el) { el.textContent = msgs.reading; }
+    fetch(<?= json_encode(rtrim(url('bokslut/archive'), '/')) ?> + '/' + id + '/read', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Accept': 'application/json', 'X-CSRF-Token': (document.querySelector('meta[name=csrf-token]') || {}).content || '' }
+    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (el) { el.textContent = res.ok ? msgs.done : msgs.failed + ' ' + (res.j.error || ''); el.classList.toggle('err', !res.ok); }
+        failed = failed || !res.ok;
+      })
+      .catch(function () { failed = true; if (el) { el.textContent = msgs.failed; el.classList.add('err'); } })
+      .then(next);
+  })();
+})();
 </script>

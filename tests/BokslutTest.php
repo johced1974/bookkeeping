@@ -172,3 +172,18 @@ test('SIE import keeps SRU codes from the old system', function () {
     Sie4Service::import($t, $sie);
     assert_eq('7513', Db::value('SELECT sru_code FROM bookkeeping_accounts WHERE tenant_id = ? AND number = 6250', [$t]));
 });
+
+test('bokslut: period guessed from file name, same file uploaded twice is kept once', function () {
+    assert_eq('2021-12-31', ClosingService::periodFromName('Cederberg & Associates AB-bokslut-2021-12.pdf'));
+    assert_eq('2023-06-30', ClosingService::periodFromName('arsredovisning_202306.pdf'));
+    assert_eq('2023-12-31', ClosingService::periodFromName('ÅR 2023.pdf'));
+    assert_eq(null, ClosingService::periodFromName('scan.pdf'));
+    $t = make_company();
+    $tmp = tempnam(sys_get_temp_dir(), 'pdf');
+    file_put_contents($tmp, "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+    $a = ClosingService::upload($t, $tmp, 'bokslut-2024-12.pdf');
+    $b = ClosingService::upload($t, $tmp, 'kopia.pdf');
+    assert_eq($a, $b);
+    assert_eq('2024-12-31', ClosingService::document($t, $a)['period_end']);
+    @unlink($tmp);
+});
