@@ -51,6 +51,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
 <title><?= e(($title ?? '') !== '' ? $title . ' · ' : '') ?>Cass Bookkeeping</title>
 <link rel="icon" href="<?= e(asset('favicon.svg')) ?>" type="image/svg+xml">
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset('bokslut.css')) ?>">
 <meta name="csrf-token" content="<?= e(App\Core\Csrf::token()) ?>">
 </head>
 <body<?= $adminMode ? ' class="admin-mode"' : '' ?>>
@@ -81,6 +82,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <a class="nav-item<?= $active('/bokslut') ?>" href="<?= e(url('bokslut')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.bokslut')) ?></a>
       <div class="nav-label"><?= e(t('nav.invoicing')) ?></div>
       <a class="nav-item<?= $active('/invoices') && !str_starts_with($path, '/invoices/settings') ? ' active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.invoices')) ?></a>
       <a class="nav-item<?= $active('/customers') ?>" href="<?= e(url('customers')) ?>"><i class="ico ico-users"></i><?= e(t('nav.customers')) ?></a>

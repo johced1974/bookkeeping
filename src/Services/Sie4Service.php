@@ -128,7 +128,7 @@ final class Sie4Service
     public static function parse(string $raw): array
     {
         $text = self::decode($raw);
-        $res = ['orgnr' => null, 'name' => null, 'program' => null, 'years' => [], 'accounts' => [], 'ib' => [], 'ub' => [], 'vouchers' => []];
+        $res = ['orgnr' => null, 'name' => null, 'program' => null, 'years' => [], 'accounts' => [], 'ib' => [], 'ub' => [], 'vouchers' => [], 'sru' => []];
         $cur = null;
         foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
             $line = trim($line);
@@ -158,6 +158,11 @@ final class Sie4Service
                 case '#FNAMN': $res['name'] = $t[1] ?? null; break;
                 case '#RAR': $res['years'][(int) $t[1]] = [self::date($t[2] ?? ''), self::date($t[3] ?? '')]; break;
                 case '#KONTO': $res['accounts'][(int) $t[1]] = $t[2] ?? ''; break;
+                case '#SRU':
+                    if (isset($t[2]) && preg_match('/^\d{4}$/', $t[2])) {
+                        $res['sru'][(int) $t[1]] = $t[2];
+                    }
+                    break;
                 case '#IB':
                     if ((int) $t[1] === 0) {
                         $res['ib'][(int) $t[2]] = self::amount($t[3] ?? '0');
@@ -361,6 +366,10 @@ final class Sie4Service
                 if ($num >= 1000 && $num <= 9999) {
                     AccountService::ensure($tenantId, $num, $name);
                 }
+            }
+            // SRU codes from the old system (e.g. Fortnox) drive the INK2 mapping; only fill accounts that have none.
+            foreach ($sie['sru'] ?? [] as $num => $code) {
+                Db::run('UPDATE bookkeeping_accounts SET sru_code = ? WHERE tenant_id = ? AND number = ? AND (sru_code IS NULL OR sru_code = \'\')', [$code, $tenantId, $num]);
             }
             if ($ib) {
                 foreach (array_keys($ib) as $acc) {
