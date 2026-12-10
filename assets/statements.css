@@ -40,3 +40,8 @@
 .kx-group .kx-acc { width: 100%; }
 .kx-table tr.kx-flash td { background: #eef2ff; transition: background .6s; }
 @media (max-width: 900px) { .kx-group { grid-template-columns: 1fr 1fr; } }
+.kx-inv { background: linear-gradient(135deg, #f0fdf4, #fff); border-color: #bbf7d0; }
+.kx-inv-lead { margin: 10px 0 6px; }
+.kx-inv-list { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
+.kx-inv-list li { padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.kx-inv-list li > div { flex-basis: 100%; color: #9a3412; }

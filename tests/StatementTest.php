@@ -245,3 +245,38 @@ test('statements: similar lines are grouped (Swish deposits, same supplier)', fu
     assert_eq(145000, $g['swish|in']['total']);
     assert_eq(2, count($g['bauhaus|out']['ids']));
 });
+
+test('statements: deposits check off invoices: full, too little, too much, already paid', function () {
+    [$t, $c, $consult] = inv_setup('invoice');
+    $mkInv = function (string $qty) use ($t, $c, $consult) {
+        $id = \App\Services\InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [
+            ['product_id' => $consult, 'description' => 'Konsult', 'quantity' => $qty, 'price' => '1000'],
+        ]]);
+        return \App\Services\InvoiceService::issue($t, $id);
+    };
+    $a = $mkInv('1'); // 1 250
+    $b = $mkInv('2'); // 2 500
+    $c2 = $mkInv('4'); // 5 000
+    $mk = fn ($d, $amt, $txt) => ['date' => $d, 'amount' => $amt, 'text' => $txt, 'counterparty' => '', 'reference' => '', 'balance' => null, 'ref' => ''];
+    $imp = StatementService::ingest($t, ['format' => 'csv', 'lines' => [
+        $mk('2026-03-20', 125000, 'BG INB ' . $a['ocr']),            // exact, by OCR
+        $mk('2026-03-21', 240000, 'Betalning faktura ' . $b['number']), // 100 kr too little
+        $mk('2026-03-22', 510000, 'OCR ' . $c2['ocr']),             // 100 kr too much
+        $mk('2026-03-23', 125000, 'BG INB ' . $a['ocr']),            // the first invoice again
+        $mk('2026-03-24', 777700, 'Swish Okänd'),                     // no match
+    ]], ['kind' => 'bank', 'account' => 1930]);
+    assert_eq(4, StatementService::autoPayInvoices($t, $imp));
+    $inv = fn ($x) => \App\Services\InvoiceService::find($t, (int) $x['id']);
+    assert_eq('paid', $inv($a)['status']);
+    assert_eq('issued', $inv($b)['status'], 'part payment keeps it open');
+    assert_eq(240000, (int) $inv($b)['paid_ore']);
+    assert_eq('paid', $inv($c2)['status']);
+    $sum = StatementService::invoiceSummary(StatementService::lines($t, $imp));
+    assert_eq(1, count($sum['paid']));
+    assert_eq(10000, $sum['partial'][0]['remaining']);
+    assert_eq(10000, $sum['overpaid'][0]['excess']);
+    assert_eq(125000, $sum['already_paid'][0]['excess']);
+    assert_true(!isset($sum['to_check']), 'nothing uncertain');
+    $adv = (int) Db::value('SELECT SUM(credit_ore - debit_ore) FROM bookkeeping_voucher_rows WHERE tenant_id = ? AND account_number = 2420', [$t]);
+    assert_eq(135000, $adv, 'excess + double payment on 2420');
+});
