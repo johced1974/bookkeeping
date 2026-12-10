@@ -14,6 +14,8 @@ $path = '/' . trim(App\Core\Request::fromGlobals()->path ?? '/', '/');
 $active = function (string $prefix) use ($path): string {
     return ($prefix === '/' ? $path === '/' : str_starts_with($path, $prefix)) ? ' active' : '';
 };
+// Super admin "god mode": platform navigation instead of the open company's bookkeeping menu.
+$adminMode = $user && !empty($user['is_super_admin']) && ($path === '/admin' || str_starts_with($path, '/admin/'));
 $companyCount = $user ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_memberships WHERE user_id = ?', [$user['id']]) : 0;
 // Onboarding: welcome screen (once per session until hidden) and a short tour per page.
 $onb = App\Controllers\OnboardingController::state($user);
@@ -51,14 +53,28 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
 <link rel="stylesheet" href="<?= e(asset('app.css')) ?>">
 <meta name="csrf-token" content="<?= e(App\Core\Csrf::token()) ?>">
 </head>
-<body>
+<body<?= $adminMode ? ' class="admin-mode"' : '' ?>>
 <div class="shell">
   <aside class="sidebar">
     <a class="brand" href="<?= e(url('/')) ?>">
       <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="3" y="3" width="26" height="26" rx="8" fill="url(#bg)"/><path d="M10 21V11h7a4 4 0 0 1 0 8h-7M15 19l4 4" stroke="#0f172a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="brand-text">Cass<strong>Bookkeeping</strong></span>
     </a>
-    <?php if ($tenant): ?>
+    <?php if ($adminMode): ?>
+    <nav class="nav">
+      <div class="nav-label"><?= e(t('nav.platform')) ?></div>
+      <a class="nav-item<?= $path === '/admin' ? ' active' : '' ?>" href="<?= e(url('admin')) ?>"><i class="ico ico-home"></i><?= e(t('admin.nav_overview')) ?></a>
+      <a class="nav-item<?= $active('/admin/clients') ?>" href="<?= e(url('admin/clients')) ?>"><i class="ico ico-crown"></i><?= e(t('admin.nav_clients')) ?></a>
+      <a class="nav-item<?= $active('/admin/companies') ?>" href="<?= e(url('admin/companies')) ?>"><i class="ico ico-building"></i><?= e(t('admin.nav_companies')) ?></a>
+      <a class="nav-item<?= $active('/admin/users') ?>" href="<?= e(url('admin/users')) ?>"><i class="ico ico-users"></i><?= e(t('admin.nav_users')) ?></a>
+      <div class="nav-label"><?= e(t('nav.operations')) ?></div>
+      <a class="nav-item<?= $active('/admin/activity') ?>" href="<?= e(url('admin/activity')) ?>"><i class="ico ico-pulse"></i><?= e(t('admin.nav_activity')) ?></a>
+      <a class="nav-item<?= $active('/admin/system') ?>" href="<?= e(url('admin/system')) ?>"><i class="ico ico-server"></i><?= e(t('admin.nav_system')) ?></a>
+    </nav>
+    <nav class="nav nav-admin">
+      <a class="nav-item nav-back" href="<?= e(url($tenant ? '/' : 'companies')) ?>"><i class="ico ico-back"></i><span><?= e(t('nav.exit_admin')) ?><?php if ($tenant): ?><small><?= e($tenant['name']) ?></small><?php endif; ?></span></a>
+    </nav>
+    <?php elseif ($tenant): ?>
     <nav class="nav">
       <div class="nav-label"><?= e(t('nav.bookkeeping')) ?></div>
       <a class="nav-item<?= $active('/') ?>" href="<?= e(url('/')) ?>"><i class="ico ico-home"></i><?= e(t('nav.dashboard')) ?></a>
@@ -81,16 +97,18 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item<?= $active('/company/audit') ?>" href="<?= e(url('company/audit')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.audit')) ?></a>
     </nav>
     <?php endif; ?>
-    <?php $myClients = $user ? App\Services\ClientService::forUser((int) $user['id']) : []; ?>
+    <?php $myClients = $user && !$adminMode ? App\Services\ClientService::forUser((int) $user['id']) : []; ?>
+    <?php if (!$adminMode): ?>
     <nav class="nav<?= $tenant ? ' nav-admin' : '' ?>">
       <?php if (!$tenant): ?><a class="nav-item<?= $active('/companies') ?>" href="<?= e(url('companies')) ?>"><i class="ico ico-building"></i><?= e(t('nav.switch_company')) ?></a><?php endif; ?>
       <?php foreach ($myClients as $mc): ?>
         <a class="nav-item<?= $path === '/clients/' . $mc['id'] ? ' active' : '' ?>" href="<?= e(url('clients/' . $mc['id'])) ?>"><i class="ico ico-users"></i><?= e($mc['name']) ?></a>
       <?php endforeach; ?>
     </nav>
-    <?php if ($user && $user['is_super_admin']): ?>
+ <?php endif; ?>
+    <?php if ($user && $user['is_super_admin'] && !$adminMode): ?>
     <nav class="nav nav-admin">
-      <a class="nav-item<?= $active('/admin') ?>" href="<?= e(url('admin')) ?>"><i class="ico ico-crown"></i><?= e(t('nav.admin')) ?></a>
+      <a class="nav-item" href="<?= e(url('admin')) ?>"><i class="ico ico-crown"></i><?= e(t('nav.admin')) ?></a>
     </nav>
     <?php endif; ?>
     <div class="sidebar-foot">
@@ -108,7 +126,9 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     <header class="topbar">
       <div class="topbar-left">
         <button type="button" class="nav-toggle" data-nav-toggle aria-label="<?= e(t('nav.menu')) ?>" aria-expanded="false"><span></span><span></span><span></span></button>
-        <?php if ($tenant): ?>
+        <?php if ($adminMode): ?>
+        <span class="admin-chip"><span class="admin-chip-mark"><i class="ico ico-crown"></i></span><span><strong><?= e(t('nav.admin')) ?></strong><small><?= e(t('admin.chip_sub')) ?></small></span></span>
+        <?php elseif ($tenant): ?>
         <a class="company-chip" href="<?= e(url('companies')) ?>" title="<?= e(t('nav.switch_company')) ?>">
           <span class="avatar avatar-co"><?= e(mb_strtoupper(mb_substr($tenant['name'], 0, 1))) ?></span>
           <span><strong><?= e($tenant['name']) ?><?php if (!empty($tenant['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></strong><small><?= $tenant['org_nr'] !== '' ? e($tenant['org_nr']) . ' · ' : '' ?><?= e(t('role.' . Tenant::role())) ?></small></span>
@@ -128,10 +148,10 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
         <?php endif; ?>
       </div>
       <div class="topbar-right">
-        <?php if ($tenant && Tenant::canWrite()): ?>
+        <?php if ($tenant && !$adminMode && Tenant::canWrite()): ?>
           <a class="btn btn-primary btn-new" href="<?= e(url('vouchers/new')) ?>" title="<?= e(t('vouchers.new')) ?>"><i class="ico ico-plus"></i><span><?= e(t('vouchers.new')) ?></span></a>
         <?php endif; ?>
-        <?php if ($tenant): ?><button type="button" class="help-btn" data-help aria-label="<?= e(t('tour.help')) ?>" title="<?= e(t('tour.help')) ?>">?</button>
+        <?php if ($tenant && !$adminMode): ?><button type="button" class="help-btn" data-help aria-label="<?= e(t('tour.help')) ?>" title="<?= e(t('tour.help')) ?>">?</button>
         <div class="help-menu" data-help-menu hidden>
           <?php if ($tourSteps): ?><button type="button" data-tour-start>🧭 <?= e(t('tour.replay')) ?></button><?php endif; ?>
           <button type="button" data-welcome-open>👋 <?= e(t('welcome.show')) ?></button>
@@ -144,7 +164,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       </div>
     </header>
     <main class="content">
-      <?php if (Tenant::has() && !empty(Tenant::current()['is_test'])): ?><div class="test-banner"><span class="badge badge-test">TEST</span> <?= e(t('company.test_banner')) ?></div><?php endif; ?>
+      <?php if (!$adminMode && Tenant::has() && !empty(Tenant::current()['is_test'])): ?><div class="test-banner"><span class="badge badge-test">TEST</span> <?= e(t('company.test_banner')) ?></div><?php endif; ?>
       <?php foreach (Flash::pull() as $f): ?>
         <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?><button class="flash-x" onclick="this.parentNode.remove()">×</button></div>
       <?php endforeach; ?>
@@ -152,7 +172,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     </main>
   </div>
 </div>
-<?php if ($tenant): ?>
+<?php if ($tenant && !$adminMode): ?>
 <dialog id="welcome-dialog" class="dialog welcome"<?= $showWelcome ? ' data-auto' : '' ?>>
   <div class="welcome-hero">
     <div class="welcome-mark">✨</div>

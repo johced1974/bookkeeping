@@ -130,6 +130,11 @@ $r->get('/api/v1/vouchers', [Api::class, 'findVoucher']);
 $r->get('/api/v1/vouchers/{id}', [Api::class, 'getVoucher']);
 
 $r->get('/admin', [Admin::class, 'index']);
+$r->get('/admin/clients', [Admin::class, 'clients']);
+$r->get('/admin/companies', [Admin::class, 'companies']);
+$r->get('/admin/users', [Admin::class, 'users']);
+$r->get('/admin/activity', [Admin::class, 'activity']);
+$r->get('/admin/system', [Admin::class, 'system']);
 $r->post('/admin/tenants', [Admin::class, 'createTenant']);
 $r->post('/admin/clients', [Admin::class, 'createClient']);
 $r->post('/admin/clients/{id}/status', [Admin::class, 'clientStatus']);
