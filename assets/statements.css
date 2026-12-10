@@ -1,0 +1,31 @@
+/* Kontoutdrag (bank and Skattekonto statements) */
+.kx-drop { display: flex; flex-direction: column; gap: 8px; padding: 18px; border: 1.5px dashed #c7d2fe; border-radius: 14px; background: linear-gradient(135deg, #f5f7ff, #faf5ff); }
+.kx-howlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.kx-howlist li { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; }
+.kx-howlist strong { font-size: 20px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(79,70,229,.25)); }
+.kx-bal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.kx-bal { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: linear-gradient(180deg, #fff, #f8fafc); box-shadow: var(--shadow-xs); display: grid; gap: 8px; }
+.kx-bal-h { font-weight: 700; font-size: 13px; }
+.kx-bal dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.kx-bal dt { color: var(--muted); }
+.kx-bal dd { margin: 0; text-align: right; }
+.kx-bal p { margin: 0; }
+.kx-head { flex-wrap: wrap; }
+.kx-filter { display: flex; gap: 8px; }
+.kx-filter .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; font-weight: 600; box-shadow: var(--shadow-xs); }
+.kx-filter .chip.on { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; border-color: transparent; box-shadow: 0 6px 14px -6px rgba(99,102,241,.8); }
+.kx-filter .chip .pill { background: rgba(15,23,42,.08); border-radius: 99px; padding: 0 7px; font-size: 11.5px; }
+.kx-filter .chip.on .pill { background: rgba(255,255,255,.25); }
+.kx-table td { vertical-align: middle; }
+.kx-table .kx-cb { width: 34px; }
+.kx-text { font-weight: 550; }
+.kx-neg { color: #b91c1c; }
+.kx-pos { color: #047857; }
+.kx-acc { width: 220px; }
+.kx-vtext { width: 100%; min-width: 200px; }
+.kx-table tr.kx-ignored td { opacity: .55; }
+.kx-table tr.kx-matched td, .kx-table tr.kx-booked td { background: #f8fffb; }
+.kx-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.kx-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.kx-note { background: linear-gradient(135deg, #fffbeb, #fff7ed); border-color: #fde68a; font-size: 13.5px; }
+@media (max-width: 640px) { .kx-acc { width: 150px; } .kx-vtext { min-width: 140px; } }

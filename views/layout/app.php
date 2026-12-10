@@ -82,6 +82,7 @@ $draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SEL
       <div class="nav-label"><?= e(t('nav.bookkeeping')) ?></div>
       <a class="nav-item<?= $active('/') ?>" href="<?= e(url('/')) ?>"><i class="ico ico-home"></i><?= e(t('nav.dashboard')) ?></a>
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
+      <a class="nav-item<?= $active('/statements') ?>" href="<?= e(url('statements')) ?>"><i class="ico ico-swap"></i><?= e(t('nav.statements')) ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
       <a class="nav-item<?= $active('/bokslut') ?>" href="<?= e(url('bokslut')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.bokslut')) ?></a>
