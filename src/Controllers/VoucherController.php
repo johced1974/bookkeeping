@@ -79,6 +79,9 @@ final class VoucherController extends Controller
             'nav' => $v ? $this->neighbours($v) : null,
             'sinv' => $v ? SupplierInvoiceService::editorState(SupplierInvoiceService::forVoucher($tid, (int) $v['id'])) : ['enabled' => $newSupplierInvoice],
             'cash_method' => SupplierInvoiceService::cashMethod($tid),
+            'links' => $v ? \App\Services\PaymentLinkService::linksFor($tid, (int) $v['id']) : [],
+            'linkable' => $v ? \App\Services\PaymentLinkService::linkable($tid, $v) : null,
+            'open_invoice' => $v ? \App\Core\Db::one("SELECT id, number, customer_name FROM bookkeeping_invoices WHERE tenant_id = ? AND voucher_id = ? AND status = 'issued'", [$tid, $v['id']]) : null,
         ]);
     }
 

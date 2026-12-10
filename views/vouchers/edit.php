@@ -1,5 +1,6 @@
 <?php
 use App\Core\Money;
+use App\Services\VoucherService;
 $v = $voucher;
 $title = $v ? ($v['number'] ? $v['series'] . $v['number'] : t('vouchers.status_draft')) : t('vouchers.new');
 $state = [
@@ -192,6 +193,26 @@ $showDocType = !empty($sinv['enabled']) || $attachments;
         <?php endif; ?>
         <ul class="att-list" data-attachments></ul>
       </section>
+      <?php
+      $canLink = $v && App\Core\Tenant::canWrite();
+      $sinvOpenId = !empty($sinv['id']) && ($sinv['status'] ?? '') === 'unpaid' ? (int) $sinv['id'] : null;
+      if ($links || ($canLink && ($linkable || $sinvOpenId || $open_invoice))): ?>
+      <section class="card links-card">
+        <h3>🔗 <?= e(t('link.card_title')) ?></h3>
+        <?php foreach ($links as $lk): ?>
+          <div class="link-row"><a class="vnum" href="<?= e(url('vouchers/' . $lk['voucher']['id'])) ?>"><?= e($lk['voucher']['label']) ?></a>
+            <span class="link-kind"><?= e(t('link.kind_' . $lk['kind'])) ?><?= $lk['text'] !== '' ? ' · ' . e($lk['text']) : '' ?></span>
+            <?php if ($lk['link_id'] && $canLink): ?><form method="post" action="<?= e(url('links/' . $lk['link_id'] . '/delete')) ?>" data-confirm="<?= e(t('link.unlink_confirm')) ?>"><?= csrf_field() ?><button class="unlink" title="<?= e(t('link.unlink')) ?>" aria-label="<?= e(t('link.unlink')) ?>">✕</button></form><?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+        <?php if (!$links): ?><p class="muted small"><?= e(t('link.card_none')) ?></p><?php endif; ?>
+        <?php if ($canLink): ?><div class="link-actions">
+          <?php if ($linkable): ?><button type="button" class="btn btn-ghost btn-block" data-link-voucher="<?= (int) $v['id'] ?>" data-link-label="<?= e(VoucherService::label($v) . ' · ' . money($linkable['amount']) . ' kr · ' . $v['description']) ?>">🔗 <?= e(t('link.btn_link_invoice')) ?></button><?php endif; ?>
+          <?php if ($sinvOpenId): ?><button type="button" class="btn btn-ghost btn-block" data-link-sinv="<?= $sinvOpenId ?>" data-link-label="<?= e(trim(($sinv['supplier'] ?? '') . ' ' . ($sinv['number'] ?? ''))) ?>">🔗 <?= e(t('link.btn_link_payment')) ?></button><?php endif; ?>
+          <?php if ($open_invoice): ?><button type="button" class="btn btn-ghost btn-block" data-link-inv="<?= (int) $open_invoice['id'] ?>" data-link-label="<?= e('Faktura ' . $open_invoice['number'] . ' ' . $open_invoice['customer_name']) ?>">🔗 <?= e(t('link.btn_link_payment')) ?></button><?php endif; ?>
+        </div><?php endif; ?>
+      </section>
+      <?php endif; ?>
       <?php if ($history): ?>
       <section class="card">
         <h3><?= e(t('vouchers.history')) ?></h3>
@@ -238,3 +259,4 @@ $showDocType = !empty($sinv['enabled']) || $attachments;
 <script type="application/json" id="voucher-state"><?= json_encode($state, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="voucher-accounts"><?= json_encode($accounts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
 <script type="application/json" id="voucher-i18n"><?= json_encode($jsI18n, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?></script>
+<?php if ($v) { require dirname(__DIR__) . '/links/_dialog.php'; } ?>

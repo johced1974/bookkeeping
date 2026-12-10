@@ -208,9 +208,16 @@ final class StatementController extends Controller
         foreach ((array) ($r->post['acc'] ?? []) as $lid => $acc) {
             $choices[(int) $lid] = ['account' => preg_replace('/\D.*$/', '', trim((string) $acc)), 'text' => (string) ($r->post['text'][$lid] ?? '')];
         }
-        $res = StatementService::book(Tenant::id(), $sel, $choices, $action === 'post');
+        if ($action === 'unmatched') {
+            // Money nobody can place yet: bank / 2999 OBS-konto, linked to its invoice later under Omatchade betalningar.
+            \App\Services\PaymentLinkService::ensureSuspenseAccount(Tenant::id());
+            foreach ($sel as $lid) {
+                $choices[$lid] = ['account' => (string) \App\Services\PaymentLinkService::SUSPENSE, 'text' => (string) ($r->post['text'][$lid] ?? '')];
+            }
+        }
+        $res = StatementService::book(Tenant::id(), $sel, $choices, $action === 'post' || $action === 'unmatched');
         if ($res['created']) {
-            $this->flash($action === 'post' ? 'stmt.booked_posted' : 'stmt.booked_drafts', ['count' => $res['created'], 'posted' => $res['posted']]);
+            $this->flash($action === 'unmatched' ? 'link.booked_unmatched' : ($action === 'post' ? 'stmt.booked_posted' : 'stmt.booked_drafts'), ['count' => $res['created'], 'posted' => $res['posted']]);
         }
         foreach (array_slice($res['errors'], 0, 8) as $err) {
             \App\Core\Flash::add('error', $err);

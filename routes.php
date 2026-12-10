@@ -112,6 +112,11 @@ $r->get('/supplier-invoices', [\App\Controllers\SupplierInvoiceController::class
 $r->post('/supplier-invoices/{id}/pay', [\App\Controllers\SupplierInvoiceController::class, 'pay']);
 $r->post('/supplier-invoices/{id}/undo', [\App\Controllers\SupplierInvoiceController::class, 'undo']);
 
+$r->get('/unmatched', [\App\Controllers\PaymentLinkController::class, 'unmatched']);
+$r->get('/api/links/candidates', [\App\Controllers\PaymentLinkController::class, 'candidates']);
+$r->post('/links', [\App\Controllers\PaymentLinkController::class, 'link']);
+$r->post('/links/{id}/delete', [\App\Controllers\PaymentLinkController::class, 'unlink']);
+
 $r->get('/statements', [\App\Controllers\StatementController::class, 'index']);
 $r->post('/statements', [\App\Controllers\StatementController::class, 'upload']);
 $r->post('/statements/confirm', [\App\Controllers\StatementController::class, 'confirm']);

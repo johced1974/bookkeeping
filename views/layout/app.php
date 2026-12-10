@@ -44,6 +44,7 @@ if ($showWelcome) {
 }
 $draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND status = \'draft\'', [$tenant['id']]) : 0;
 $sinvOverdue = $tenant && Tenant::hasModule('bookkeeping') ? App\Services\SupplierInvoiceService::reminders((int) $tenant['id'])['overdue'] : 0;
+$unmatchedCount = $tenant && Tenant::hasModule('bookkeeping') ? count(App\Services\PaymentLinkService::unmatched((int) $tenant['id'])) : 0;
 ?><!DOCTYPE html>
 <html lang="<?= e(I18n::locale()) ?>">
 <head>
@@ -84,6 +85,7 @@ $sinvOverdue = $tenant && Tenant::hasModule('bookkeeping') ? App\Services\Suppli
       <a class="nav-item<?= $active('/') ?>" href="<?= e(url('/')) ?>"><i class="ico ico-home"></i><?= e(t('nav.dashboard')) ?></a>
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/supplier-invoices') ?>" href="<?= e(url('supplier-invoices')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.supplier_invoices')) ?><?php if ($sinvOverdue): ?><span class="pill" style="background: linear-gradient(135deg, #ef4444, #dc2626)" title="<?= e(t('sinv.f_overdue')) ?>"><?= $sinvOverdue ?></span><?php endif; ?></a>
+      <a class="nav-item<?= $active('/unmatched') ?>" href="<?= e(url('unmatched')) ?>"><i class="ico ico-swap"></i><?= e(t('nav.unmatched')) ?><?php if ($unmatchedCount): ?><span class="pill"><?= $unmatchedCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/statements') ?>" href="<?= e(url('statements')) ?>"><i class="ico ico-swap"></i><?= e(t('nav.statements')) ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>

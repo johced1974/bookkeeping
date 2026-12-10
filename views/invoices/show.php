@@ -45,6 +45,7 @@ $fullyCredited = (bool) array_filter($credits, fn ($c) => $c['status'] !== 'draf
     <?php if ($w): ?>
     <section class="card inv-actions">
       <?php if ($inv['status'] === 'issued'): ?><button class="btn btn-primary btn-block" data-open="#payment-dialog">＋ <?= e(t($isCredit ? 'inv.register_refund' : 'inv.register_payment')) ?></button><?php endif; ?>
+      <?php if ($inv['status'] === 'issued' && !$isCredit && App\Core\Tenant::hasModule('bookkeeping') && App\Core\Tenant::canWrite()): ?><button type="button" class="btn btn-ghost btn-block" data-link-inv="<?= (int) $inv['id'] ?>" data-link-label="<?= e('Faktura ' . $inv['number'] . ' ' . $inv['customer_name']) ?>">🔗 <?= e(t('link.btn_link_booked')) ?></button><?php endif; ?>
       <?php if (!$inv['sent_at']): ?><form method="post" action="<?= e(url('invoices/' . $inv['id'] . '/mark-sent')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-block"><?= e(t('inv.mark_sent')) ?></button></form><?php endif; ?>
       <?php if (!$isCredit && !$fullyCredited): ?><form method="post" action="<?= e(url('invoices/' . $inv['id'] . '/credit')) ?>" data-confirm="<?= e(t('inv.credit_confirm')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-block">↩ <?= e(t('inv.create_credit')) ?></button></form><?php endif; ?>
     </section>
@@ -112,3 +113,4 @@ $fullyCredited = (bool) array_filter($credits, fn ($c) => $c['status'] !== 'draf
   </form>
 </dialog>
 <?php endif; ?>
+<?php if ($inv['status'] === 'issued' && App\Core\Tenant::hasModule('bookkeeping')) { echo '<link rel="stylesheet" href="' . e(asset('supplier.css')) . '">'; require dirname(__DIR__) . '/links/_dialog.php'; } ?>

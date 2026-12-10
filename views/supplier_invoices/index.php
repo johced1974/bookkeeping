@@ -81,6 +81,7 @@ $badge = function (array $i) use ($today): string {
         <td class="right nowrap">
           <?php if ($w && $i['status'] === 'unpaid' && $i['state'] !== 'cancelled'): ?>
             <button type="button" class="btn btn-primary btn-sm" data-pay="<?= e(url('supplier-invoices/' . $i['id'] . '/pay')) ?>" data-pay-name="<?= e(trim($i['supplier_name'] . ' ' . $i['invoice_number'])) ?>" data-pay-amount="<?= e(money((int) $i['total_ore'])) ?>" data-pay-due="<?= e((string) $i['due_date']) ?>">✓ <?= e(t('sinv.mark_paid')) ?></button>
+            <button type="button" class="btn btn-ghost btn-sm" data-link-sinv="<?= (int) $i['id'] ?>" data-link-label="<?= e(trim($i['supplier_name'] . ' ' . $i['invoice_number']) . ' · ' . money((int) $i['total_ore']) . ' kr') ?>" title="<?= e(t('link.btn_link_booked')) ?>">🔗</button>
           <?php elseif ($w && $i['status'] === 'paid'): ?>
             <form method="post" action="<?= e(url('supplier-invoices/' . $i['id'] . '/undo')) ?>" data-confirm="<?= e(t('sinv.undo_confirm')) ?>" class="inline-form"><?= csrf_field() ?><button class="btn btn-ghost btn-sm"><?= e(t('sinv.undo')) ?></button></form>
           <?php endif; ?>
@@ -121,3 +122,4 @@ $badge = function (array $i) use ($today): string {
 })();
 </script>
 <?php endif; ?>
+<?php require dirname(__DIR__) . '/links/_dialog.php'; ?>
