@@ -937,7 +937,43 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     return b;
   }
 
+  function openingCard(p) {
+    const c = document.createElement('div');
+    c.className = 'ai-proposal';
+    let html = '<div class="ai-prop-head"><span class="ai-draft-badge">' + esc(L.opening_proposal) + '</span><span>' + esc(p.year) + '</span></div>'
+      + (p.explanation ? '<p class="ai-prop-why">' + esc(p.explanation) + '</p>' : '')
+      + '<table class="ai-prop-rows"><thead><tr><th class="acc"></th><th></th><th class="num">' + esc(L.ib_current) + '</th><th class="num">' + esc(L.ib_new) + '</th></tr></thead><tbody>';
+    (p.changes || []).forEach((r) => {
+      html += '<tr><td class="acc">' + esc(r.account) + '</td><td>' + esc(r.name || '') + '</td><td class="num">' + esc(r.current_fmt || r.current) + '</td><td class="num"><strong>' + esc(r.new_fmt || r.new) + '</strong></td></tr>';
+    });
+    html += '</tbody></table><div class="ai-prop-actions"><button type="button" class="btn btn-primary btn-sm" data-fill>✓ ' + esc(L.apply_opening) + '</button><span class="ai-prop-hint">' + esc(L.opening_hint) + '</span></div>';
+    c.innerHTML = html;
+    const btn = c.querySelector('[data-fill]');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const res = await fetch(BK.base + '/api/assistant/apply-opening', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
+          body: JSON.stringify({ year_id: p.year_id, changes: p.changes }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || res.statusText);
+        btn.textContent = '✓ ' + L.opening_applied;
+        p.applied = true; save();
+        location.href = json.url;
+      } catch (e) {
+        btn.disabled = false;
+        const err = document.createElement('div'); err.className = 'ai-prop-err'; err.textContent = (L.error || 'Error') + ': ' + e.message;
+        c.appendChild(err);
+      }
+    });
+    if (p.applied) { btn.textContent = '✓ ' + L.opening_applied; btn.disabled = true; }
+    return c;
+  }
+
   function proposalCard(p) {
+    if (p.kind === 'opening') return openingCard(p);
     const c = document.createElement('div');
     c.className = 'ai-proposal';
     let html = '<div class="ai-prop-head"><span class="ai-draft-badge">' + esc(L.proposal) + '</span><span>' + esc(p.date) + '</span></div>'
@@ -1006,7 +1042,9 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
     if (!text || busy) return;
     busy = true; send.disabled = true;
     log.querySelector('.ai-suggest')?.remove();
-    const prior = history.map((h) => ({ role: h.role, text: h.text + (h.drafts || []).map((p) => '\n[Proposed verifikat (card with "Ja, fyll i"): ' + p.date + ' ' + p.description + '; '
+    const prior = history.map((h) => ({ role: h.role, text: h.text + (h.drafts || []).map((p) => p.kind === 'opening'
+      ? '\n[Proposed IB change for ' + p.year + (p.applied ? ' (APPLIED by the user)' : ' (card with apply button)') + ': ' + (p.changes || []).map((r) => r.account + ' ' + r.current + ' -> ' + r.new).join(', ') + ']'
+      : '\n[Proposed verifikat (card with "Ja, fyll i"): ' + p.date + ' ' + p.description + '; '
       + (p.rows || []).map((r) => r.account + ' ' + (r.debit ? 'D ' + r.debit : 'K ' + r.credit)).join(', ') + (p.participants ? '; deltagare: ' + p.participants : '') + (p.purpose ? '; syfte: ' + p.purpose : '') + ']').join('') }));
     history.push({ role: 'user', text });
     bubble('user', text);

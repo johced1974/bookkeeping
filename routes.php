@@ -70,6 +70,7 @@ $r->post('/api/attachments/{id}/suggest', [V::class, 'aiSuggest']);
 $r->post('/api/ai/instruct', [V::class, 'aiInstruct']);
 $r->post('/api/assistant', [\App\Controllers\AssistantController::class, 'chat']);
 $r->post('/api/assistant/apply', [\App\Controllers\AssistantController::class, 'apply']);
+$r->post('/api/assistant/apply-opening', [\App\Controllers\AssistantController::class, 'applyOpening']);
 $r->post('/api/onboarding', [\App\Controllers\OnboardingController::class, 'save']);
 $r->get('/attachments/{id}', [V::class, 'attachment']);
 $r->post('/api/attachments/{id}/delete', [V::class, 'deleteAttachment']);
