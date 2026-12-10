@@ -82,5 +82,10 @@ return [
     'inv.ev_emailed' => 'E-post skickad', 'inv.ev_email_opened' => 'E-post öppnad', 'inv.ev_viewed' => 'Fakturan visad via länken', 'inv.ev_downloaded' => 'PDF nedladdad via länken',
     'inv.ev_auto' => 'Troligen automatisk länkskanning, inte en person',
     'inv.delivery_hint' => '”Visad” och ”nedladdad” är det säkra beviset. ”E-post öppnad” är en indikation: vissa e-postprogram (t.ex. Apple Mail) laddar bilder automatiskt, andra blockerar dem.',
+    'email.title' => 'Faktura {number}', 'email.title_credit' => 'Kreditfaktura {number}', 'email.amount_due' => 'Att betala', 'email.credited' => 'Krediterat belopp',
+    'email.due_line' => 'Förfallodag {date}', 'email.button' => 'Visa och ladda ner fakturan', 'email.button_credit' => 'Visa kreditfakturan',
+    'email.button_hint' => 'Fakturan öppnas i webbläsaren och kan laddas ner som PDF.', 'email.number' => 'Fakturanummer', 'email.date' => 'Fakturadatum',
+    'email.due' => 'Förfallodatum', 'email.ocr' => 'OCR-nummer', 'email.reply_hint' => 'Frågor om fakturan? Svara direkt på det här mejlet.',
+    'email.preheader' => 'Faktura från {company} på {amount}, förfaller {due}.', 'email.preheader_credit' => 'Kreditfaktura från {company} på {amount}.',
     'vouchers.source_invoice' => 'Kundfaktura', 'vouchers.source_invoice_payment' => 'Inbetalning',
 ];
