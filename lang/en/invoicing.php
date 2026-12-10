@@ -52,7 +52,7 @@ return [
 
     'invset.title' => 'Invoice settings', 'invset.sub' => 'Numbering, payment terms, look and e-mail.',
     'invset.numbering' => 'Numbering and bookkeeping', 'invset.next_number' => 'Next invoice number', 'invset.next_number_help' => 'You can continue your previous number series (e.g. from Fortnox).',
-    'invset.terms' => 'Payment terms (days)', 'invset.round' => 'Round to whole kronor (account 3740)', 'invset.series' => 'Voucher series', 'invset.bank' => 'Bank account for payments',
+    'invset.terms' => 'Payment terms (days)', 'invset.round' => 'Round to whole kronor (account 3740)', 'invset.series' => 'Voucher series for invoices', 'invset.payment_series' => 'Voucher series for payments', 'invset.bank' => 'Bank account for payments',
     'invset.our_ref' => 'Our reference (default)', 'invset.method' => 'Accounting method: {method}. Changed under Company details.',
     'invset.look' => 'Look', 'invset.logo' => 'Logo (PNG or JPG, max 2 MB)', 'invset.remove_logo' => 'Remove logo', 'invset.footer' => 'Extra footer text',
     'invset.late_interest' => 'Late payment interest text', 'invset.late_interest_ph' => 'Late payments are charged interest according to the Swedish Interest Act.',

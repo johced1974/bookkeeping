@@ -193,3 +193,24 @@ test('e-mail: link only by default, PDF attached for customers who want it', fun
     [, $c2] = [null, CustomerService::save($t, ['name' => 'Länk AB'])];
     assert_eq(0, (int) CustomerService::find($t, $c2)['attach_pdf']);
 });
+
+test('voucher series: new company gets A–E, invoices book to B and payments to C, rows classify D/E', function () {
+    [$t, $c, $consult] = inv_setup('invoice');
+    assert_eq(['A', 'B', 'C', 'D', 'E'], array_column(Db::all('SELECT code FROM bookkeeping_voucher_series WHERE tenant_id = ? ORDER BY code', [$t]), 'code'));
+    $id = InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [
+        ['product_id' => $consult, 'description' => 'Konsult', 'quantity' => '1', 'price' => '1000'],
+    ]]);
+    $inv = InvoiceService::issue($t, $id);
+    $v = Db::one('SELECT series, number FROM bookkeeping_vouchers WHERE id = ?', [$inv['voucher_id']]);
+    assert_eq(['B', 1], [$v['series'], (int) $v['number']], 'invoice voucher in B');
+    InvoiceService::registerPayment($t, $id, '2026-03-20', 125000, 1930);
+    $pv = Db::one('SELECT v.series, v.number FROM bookkeeping_invoice_payments p JOIN bookkeeping_vouchers v ON v.id = p.voucher_id WHERE p.invoice_id = ?', [$id]);
+    assert_eq(['C', 1], [$pv['series'], (int) $pv['number']], 'payment voucher in C');
+
+    $cl = fn (array $rows) => App\Services\VoucherSeries::classify(array_map(fn ($r) => ['account' => $r[0], 'debit' => $r[1], 'credit' => $r[2]], $rows));
+    assert_eq('D', $cl([['5410', '800', ''], ['2641', '200', ''], ['2440', '', '1000']]), 'supplier invoice');
+    assert_eq('E', $cl([['2440', '1000', ''], ['1930', '', '1000']]), 'supplier payment');
+    assert_eq('C', $cl([['1930', '1000', ''], ['1510', '', '1000']]), 'customer payment');
+    assert_eq('B', $cl([['1510', '1250', ''], ['3001', '', '1000'], ['2611', '', '250']]), 'customer invoice');
+    assert_eq('A', $cl([['6570', '50', ''], ['1930', '', '50']]), 'bank fee');
+});

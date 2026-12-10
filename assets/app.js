@@ -227,6 +227,7 @@
     diff.textContent = Money.format(d - c);
     diff.className = 'right mono ' + (d === c && d > 0 && !bad ? 'ok' : (d !== c ? 'bad' : ''));
     updateRep();
+    suggestSeries();
     return { d, c };
   }
 
@@ -239,6 +240,34 @@
     const p = $('[data-f=participants]', root).value.trim(), u = $('[data-f=purpose]', root).value.trim();
     repBox.hidden = !(hasRep() || p || u);
     repBox.classList.toggle('missing', hasRep() && (!p || !u));
+  }
+
+  // Fortnox-style series: suggest B/C/D/E from the rows until the user picks a series by hand
+  // (same rules as VoucherSeries::classify in PHP).
+  var seriesSel = $('[data-f=series]', root); // var: totals() may run before this line
+  var seriesTouched = !seriesSel || seriesSel.disabled || seriesSel.value !== 'A';
+  seriesSel?.addEventListener('change', () => { seriesTouched = true; });
+  function classifySeries(list) {
+    const h = {};
+    list.forEach((r) => {
+      const a = parseInt(r.account, 10); if (!a) return;
+      const d = Money.parse(r.debit) || 0, c = Money.parse(r.credit) || 0;
+      const deb = d - c > 0, cred = c - d > 0;
+      if (a >= 1900 && a <= 1989) h.bank = h.bank || deb || cred;
+      else if (a >= 2440 && a <= 2449) { h.supD = h.supD || deb; h.supC = h.supC || cred; }
+      else if (a >= 1510 && a <= 1519) { h.recD = h.recD || deb; h.recC = h.recC || cred; }
+      else if (a >= 3000 && a <= 3799) h.sales = h.sales || cred;
+    });
+    if (h.bank && h.supD) return 'E';
+    if (h.supC && !h.bank) return 'D';
+    if (h.bank && h.recC) return 'C';
+    if (h.recD && h.sales && !h.bank) return 'B';
+    return 'A';
+  }
+  function suggestSeries() {
+    if (!seriesSel || seriesTouched || ro) return;
+    const code = classifySeries(rows());
+    if (seriesSel.value !== code && [...seriesSel.options].some((o) => o.value === code)) seriesSel.value = code;
   }
 
   function payload() {
