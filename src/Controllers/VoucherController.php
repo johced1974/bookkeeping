@@ -144,7 +144,12 @@ final class VoucherController extends Controller
         Tenant::requireWrite();
         VoucherService::deleteDraft(Tenant::id(), $this->intParam($r, 'id'));
         $this->flash('vouchers.deleted');
-        return $this->redirect('vouchers');
+        // From the list: back to it with the same filter and sort.
+        $query = [];
+        if ($r->input('back') === '1') {
+            parse_str((string) parse_url((string) ($r->header('Referer') ?? ''), PHP_URL_QUERY), $query);
+        }
+        return $this->redirect('vouchers', $query);
     }
 
     public function reverse(Request $r): Response
