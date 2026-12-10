@@ -199,3 +199,33 @@ test('statements: a customer payment pays the open invoice (OCR in the text)', f
     assert_eq(1, $res['posted'], 'invoice payment is always posted through invoicing');
     assert_eq('paid', \App\Services\InvoiceService::find($t, $id)['status']);
 });
+
+test('statements: warns when the file belongs to another company', function () {
+    $t = make_company(); // Testbolaget AB, 556677-8899
+    $p = StatementParser::parse(skattekonto_csv(), 'Skattekonto.csv');
+    assert_eq('556677-8899', $p['holder_orgnr']);
+    assert_eq('Testbolaget AB', $p['holder_name']);
+    assert_eq([], StatementService::ownershipIssues($t, $p, 'tax', 1630), 'own Skattekonto passes');
+
+    // Another of the user's companies.
+    $uid = (int) \App\Core\Auth::id();
+    \App\Services\TenantService::create(['name' => 'Andra Bolaget AB', 'org_nr' => '556123-4567', 'vat_registered' => '1', 'vat_period' => 'quarter'], $uid, 2026);
+    $other = StatementParser::parse(str_replace('556677-8899 Testbolaget AB', '556123-4567 Andra Bolaget AB', skattekonto_csv()), 'Skattekonto.csv');
+    $issues = StatementService::ownershipIssues($t, $other, 'tax', 1630);
+    assert_eq('stmt.own_orgnr', $issues[0][0]);
+    assert_eq(['stmt.own_is_other', ['company' => 'Andra Bolaget AB']], $issues[1]);
+
+    // Name only (no org.nr in the file).
+    assert_eq([], StatementService::ownershipIssues($t, ['holder_name' => 'TESTBOLAGET AB'] + $p, 'bank', 1930));
+    assert_eq('stmt.own_name', StatementService::ownershipIssues($t, ['holder_orgnr' => '', 'holder_name' => 'Kalles Bygg AB', 'account_ref' => ''], 'bank', 1930)[0][0]);
+
+    // Bank account: first upload sets the account, a different account number later is flagged.
+    $bank = StatementParser::parse(swedbank_csv(), 'a.csv');
+    assert_eq('8327-1234567', $bank['account_ref']);
+    assert_eq([], StatementService::ownershipIssues($t, $bank, 'bank', 1930));
+    StatementService::ingest($t, $bank, ['kind' => 'bank', 'account' => 1930]);
+    assert_eq([], StatementService::ownershipIssues($t, $bank, 'bank', 1930), 'same account again is fine');
+    $bank2 = $bank;
+    $bank2['account_ref'] = '8327-7654321';
+    assert_eq('stmt.own_account_new', StatementService::ownershipIssues($t, $bank2, 'bank', 1930)[0][0]);
+});
