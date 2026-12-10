@@ -425,3 +425,14 @@ test('AI conversations are saved per company and user, with proposal state', fun
     assert_true($C::delete($a, $uid, $id));
     assert_eq([], $C::list($a, $uid));
 });
+
+test('AI conversation started before saving existed keeps its earlier turns', function () {
+    $a = make_company();
+    $uid = (int) Auth::id();
+    $C = App\Services\AiConversationService::class;
+    $id = $C::append($a, $uid, null, 'Tredje frågan', 'Svar 3', [], [['role' => 'user', 'text' => 'Första'], ['role' => 'assistant', 'text' => 'Svar 1', 'drafts' => [['kind' => 'opening']]], ['role' => 'bogus', 'text' => 'Andra'], ['text' => '']]);
+    $m = $C::find($a, $uid, $id)['messages'];
+    assert_eq(['Första', 'Svar 1', 'Andra', 'Tredje frågan', 'Svar 3'], array_column($m, 'text'));
+    assert_eq('user', $m[2]['role']);
+    assert_eq('Första', $C::find($a, $uid, $id)['title']);
+});

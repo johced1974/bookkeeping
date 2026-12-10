@@ -1140,7 +1140,7 @@ document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('
       const res = await fetch(BK.base + '/api/assistant', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': BK.csrf },
-        body: JSON.stringify({ message: text, conversation_id: convId, history: convId ? [] : prior, page: { path: location.pathname.replace(BK.base, '') + location.search, title: document.title, heading: h1 ? h1.textContent.trim() : '' } }),
+        body: JSON.stringify({ message: text, conversation_id: convId, history: convId ? [] : prior, history_full: convId ? [] : history.slice(0, -1).map((h) => ({ role: h.role, text: h.text, drafts: h.drafts || [] })), page: { path: location.pathname.replace(BK.base, '') + location.search, title: document.title, heading: h1 ? h1.textContent.trim() : '' } }),
       });
       let json = {};
       try { json = await res.json(); } catch (_) { /* ignore */ }
