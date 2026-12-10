@@ -67,4 +67,8 @@ return [
     'stmt.own_cancel' => 'Cancel, do not import', 'stmt.own_import' => 'It is the right company, import anyway',
     'stmt.not_imported' => '{name} was not imported.',
     'audit.action.ownership_overridden' => 'Statement imported despite another-company warning',
+    'stmt.groups' => 'Similar lines', 'stmt.groups_sub' => 'Pick the counter account once for the whole group, press Apply, then Post directly.',
+    'stmt.group_count' => '{count} lines', 'stmt.group_apply' => 'Apply to all', 'stmt.group_text_ph' => 'Voucher text (optional)',
+    'stmt.dir_in' => 'In', 'stmt.dir_out' => 'Out',
+    'stmt.ai_failed' => 'AI account suggestions failed: {error}',
 ];

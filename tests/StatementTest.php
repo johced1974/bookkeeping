@@ -229,3 +229,19 @@ test('statements: warns when the file belongs to another company', function () {
     $bank2['account_ref'] = '8327-7654321';
     assert_eq('stmt.own_account_new', StatementService::ownershipIssues($t, $bank2, 'bank', 1930)[0][0]);
 });
+
+test('statements: similar lines are grouped (Swish deposits, same supplier)', function () {
+    $t = make_company();
+    $mk = fn ($d, $a, $txt) => ['date' => $d, 'amount' => $a, 'text' => $txt, 'counterparty' => '', 'reference' => '', 'balance' => null, 'ref' => ''];
+    $id = StatementService::ingest($t, ['format' => 'csv', 'lines' => [
+        $mk('2026-03-01', 50000, 'Swish från Anna Svensson'), $mk('2026-03-02', 75000, 'Swish från Bo Ek'), $mk('2026-03-03', 20000, 'Swish från Cia'),
+        $mk('2026-03-04', -9900, 'Swish till Kalle'),
+        $mk('2026-03-05', -45000, 'KORTKÖP 260304 BAUHAUS'), $mk('2026-03-09', -12000, 'KORTKÖP 260308 BAUHAUS'),
+        $mk('2026-03-10', -3000, 'KORTKÖP 260309 ICA'),
+    ]], ['kind' => 'bank', 'account' => 1930]);
+    $g = StatementService::groups(StatementService::lines($t, $id));
+    assert_eq(['swish|in', 'bauhaus|out'], array_keys($g));
+    assert_eq(3, count($g['swish|in']['ids']));
+    assert_eq(145000, $g['swish|in']['total']);
+    assert_eq(2, count($g['bauhaus|out']['ids']));
+});

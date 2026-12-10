@@ -34,3 +34,9 @@
 .kx-own-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; font-size: 13.5px; }
 .kx-own-dl dt { color: var(--muted); }
 .kx-own-dl dd { margin: 0; }
+.kx-groups { border: 1px solid #c7d2fe; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; background: linear-gradient(135deg, #f5f7ff, #faf5ff); box-shadow: var(--shadow-xs); display: grid; gap: 10px; }
+.kx-groups-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.kx-group { display: grid; grid-template-columns: minmax(160px, 1fr) 220px minmax(180px, 1.2fr) auto; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.kx-group .kx-acc { width: 100%; }
+.kx-table tr.kx-flash td { background: #eef2ff; transition: background .6s; }
+@media (max-width: 900px) { .kx-group { grid-template-columns: 1fr 1fr; } }
