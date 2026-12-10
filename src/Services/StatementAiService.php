@@ -48,12 +48,15 @@ final class StatementAiService
             . "- date: booking date YYYY-MM-DD. text: the transaction text as printed. counterparty and reference when shown, else empty.\n"
             . "- balance: the running balance after the line when printed, else null.\n"
             . "- account_ref: the account number or IBAN shown on the statement, else empty.\n"
+            . "- holder_name and holder_orgnr: the account holder (company or person) and its organisationsnummer/personnummer as printed, else empty.\n"
             . "- Never invent lines. If a digit is unreadable, give your best reading and mention it in notes.";
         $schema = [
             'type' => 'object',
             'properties' => [
                 'kind' => ['type' => 'string', 'enum' => ['bank', 'tax']],
                 'account_ref' => ['type' => 'string'],
+                'holder_name' => ['type' => 'string'],
+                'holder_orgnr' => ['type' => 'string'],
                 'opening_balance' => ['type' => ['number', 'null']],
                 'closing_balance' => ['type' => ['number', 'null']],
                 'lines' => ['type' => 'array', 'items' => [
@@ -71,7 +74,7 @@ final class StatementAiService
                 ]],
                 'notes' => ['type' => 'string'],
             ],
-            'required' => ['kind', 'account_ref', 'opening_balance', 'closing_balance', 'lines', 'notes'],
+            'required' => ['kind', 'account_ref', 'holder_name', 'holder_orgnr', 'opening_balance', 'closing_balance', 'lines', 'notes'],
             'additionalProperties' => false,
         ];
         $json = self::call($tenantId, $system, null, [$block, ['type' => 'text', 'text' => 'List the transactions of this statement.']], $schema);
@@ -95,6 +98,8 @@ final class StatementAiService
         return [
             'format' => 'ai', 'kind_hint' => ($json['kind'] ?? 'bank') === 'tax' ? 'tax' : 'bank',
             'account_ref' => mb_substr(trim((string) ($json['account_ref'] ?? '')), 0, 64),
+            'holder_name' => mb_substr(trim((string) ($json['holder_name'] ?? '')), 0, 120),
+            'holder_orgnr' => OrgNr::normalize((string) ($json['holder_orgnr'] ?? '')) ?? '',
             'opening' => $ore($json['opening_balance'] ?? null), 'closing' => $ore($json['closing_balance'] ?? null),
             'lines' => $lines, 'notes' => trim((string) ($json['notes'] ?? '')),
         ];

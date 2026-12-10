@@ -111,6 +111,77 @@ final class StatementService
     }
 
     /**
+     * Does the file look like it belongs to another company? Compares the holder's org.nr and name, and the account
+     * number, with the open company, its earlier uploads and the user's other companies. Returns [[key, params], ...];
+     * empty when nothing points elsewhere (a file without these details is never flagged).
+     */
+    public static function ownershipIssues(int $tenantId, array $parsed, string $kind, int $account): array
+    {
+        $issues = [];
+        $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        $mine = OrgNr::normalize((string) $tenant['org_nr']);
+        $fileOrg = OrgNr::normalize((string) ($parsed['holder_orgnr'] ?? ''));
+        $fileName = trim((string) ($parsed['holder_name'] ?? ''));
+        $other = function (string $sql, array $p): ?string {
+            // Only companies this user is a member of are named; anything else stays anonymous.
+            $uid = Auth::id();
+            $row = $uid ? Db::one($sql . ' AND EXISTS (SELECT 1 FROM bookkeeping_memberships m WHERE m.tenant_id = t.id AND m.user_id = ?) LIMIT 1', [...$p, $uid]) : null;
+            return $row['name'] ?? null;
+        };
+        if ($fileOrg && $mine && $fileOrg !== $mine) {
+            $name = $other('SELECT t.name FROM bookkeeping_tenants t WHERE t.id <> ? AND REPLACE(t.org_nr, \'-\', \'\') IN (?, ?)', [$tenantId, str_replace('-', '', $fileOrg), '19' . str_replace('-', '', $fileOrg)]);
+            $issues[] = ['stmt.own_orgnr', ['found' => $fileOrg . ($fileName !== '' ? ' ' . $fileName : ''), 'expected' => $mine]];
+            if ($name) {
+                $issues[] = ['stmt.own_is_other', ['company' => $name]];
+            }
+        } elseif (!$fileOrg && $fileName !== '' && !self::sameName($fileName, (string) $tenant['name'])) {
+            $issues[] = ['stmt.own_name', ['found' => $fileName, 'expected' => $tenant['name']]];
+        }
+        $ref = preg_replace('/\D/', '', (string) ($parsed['account_ref'] ?? '')) ?? '';
+        if ($kind === 'bank' && strlen($ref) >= 6) {
+            $tail = substr($ref, -7);
+            $usedElsewhere = $other(
+                'SELECT t.name FROM bookkeeping_statement_imports i JOIN bookkeeping_tenants t ON t.id = i.tenant_id
+                 WHERE i.tenant_id <> ? AND i.account_ref <> \'\' AND RIGHT(REGEXP_REPLACE(i.account_ref, \'[^0-9]\', \'\'), 7) = ?', [$tenantId, $tail]
+            );
+            if ($usedElsewhere) {
+                $issues[] = ['stmt.own_account_other', ['account' => $parsed['account_ref'], 'company' => $usedElsewhere]];
+            } else {
+                $known = array_values(array_unique(array_filter(array_map(
+                    fn ($r) => (string) $r,
+                    array_column(Db::all('SELECT account_ref FROM bookkeeping_statement_imports WHERE tenant_id = ? AND account_number = ? AND account_ref <> \'\'', [$tenantId, $account]), 'account_ref')
+                ))));
+                $iban = preg_replace('/\D/', '', (string) $tenant['iban']) ?? '';
+                $matchesKnown = false;
+                foreach ($known as $k) {
+                    $matchesKnown = $matchesKnown || substr(preg_replace('/\D/', '', $k) ?? '', -7) === $tail;
+                }
+                $matchesIban = strlen($iban) >= 7 && substr($iban, -7) === $tail;
+                if (!$matchesKnown && !$matchesIban && ($known || strlen($iban) >= 7)) {
+                    $issues[] = ['stmt.own_account_new', ['account' => $parsed['account_ref'], 'known' => $known ? implode(', ', $known) : $tenant['iban']]];
+                }
+            }
+        }
+        return $issues;
+    }
+
+    /** "Testbolaget AB" vs "TESTBOLAGET i Sverige AB": same when one name's main words are all in the other. */
+    public static function sameName(string $a, string $b): bool
+    {
+        $words = function (string $s): array {
+            $s = mb_strtolower($s);
+            $s = (string) preg_replace('/\b(ab|aktiebolag|hb|kb|handelsbolag|ek ?för|ekonomisk förening|enskild firma|ef|publ|i|och|&)\b/u', ' ', $s);
+            return array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', $s) ?: [], fn ($w) => mb_strlen($w) >= 2));
+        };
+        $x = $words($a);
+        $y = $words($b);
+        if (!$x || !$y) {
+            return true;
+        }
+        return !array_diff($x, $y) || !array_diff($y, $x);
+    }
+
+    /**
      * Same line in two overlapping files → same fingerprint. The bank's own reference wins; otherwise date, amount, text,
      * balance and the number of identical lines before it in the file (two equal coffees on one day are two lines).
      */

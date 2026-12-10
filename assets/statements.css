@@ -29,3 +29,8 @@
 .kx-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .kx-note { background: linear-gradient(135deg, #fffbeb, #fff7ed); border-color: #fde68a; font-size: 13.5px; }
 @media (max-width: 640px) { .kx-acc { width: 150px; } .kx-vtext { min-width: 140px; } }
+.kx-own { border-color: #fdba74; background: linear-gradient(135deg, #fff7ed, #fff); box-shadow: 0 10px 30px -18px rgba(234,88,12,.55); }
+.kx-own-list { margin: 0 0 12px; padding-left: 20px; font-weight: 600; color: #9a3412; line-height: 1.6; }
+.kx-own-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; font-size: 13.5px; }
+.kx-own-dl dt { color: var(--muted); }
+.kx-own-dl dd { margin: 0; }

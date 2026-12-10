@@ -43,6 +43,7 @@ final class StatementController extends Controller
         $kindIn = (string) $r->input('kind', 'auto');
         $accIn = (int) $r->input('account', 0);
         $ids = [];
+        $held = [];
         foreach ($list as $f) {
             if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > StatementService::MAX_BYTES) {
                 throw new ValidationException('error.attachment_size');
@@ -59,18 +60,64 @@ final class StatementController extends Controller
             $parsed = StatementService::read(Tenant::id(), $raw, $f['name'], $mime);
             $kind = in_array($kindIn, ['bank', 'tax'], true) ? $kindIn : ($parsed['kind_hint'] ?? 'bank');
             $account = $kind === 'tax' ? StatementService::TAX_ACCOUNT : ($accIn ?: StatementService::defaultAccount(Tenant::id(), 'bank'));
-            $iid = StatementService::ingest(Tenant::id(), $parsed, [
-                'kind' => $kind, 'account' => $account, 'source' => 'file', 'original_name' => $f['name'], 'mime' => $mime, 'raw' => $raw,
-            ]);
-            $imp = StatementService::findImport(Tenant::id(), $iid);
-            if ((int) $imp['line_count'] === 0) {
-                // Every line was already in an earlier file: keep the list clean.
-                StatementService::deleteImport(Tenant::id(), $iid);
-                $this->flash('stmt.all_dups', ['name' => $f['name'], 'count' => (int) $imp['duplicate_count']], 'info');
+            $meta = ['kind' => $kind, 'account' => $account, 'source' => 'file', 'original_name' => $f['name'], 'mime' => $mime];
+            // People make mistakes: a file that looks like another company's waits for a yes.
+            $issues = StatementService::ownershipIssues(Tenant::id(), $parsed, $kind, $account);
+            if ($issues) {
+                $held[] = $this->hold($raw, $parsed, $meta, $issues);
                 continue;
             }
-            $ids[] = $iid;
+            if ($iid = $this->store($parsed, $meta + ['raw' => $raw])) {
+                $ids[] = $iid;
+            }
         }
+        if ($held) {
+            return $this->view('statements/confirm', ['held' => $held, 'company' => Tenant::current()]);
+        }
+        return $this->afterUpload($ids);
+    }
+
+    /** The answer on the "another company?" page: import the held file anyway, or drop it. */
+    public function confirm(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $token = (string) $r->input('token', '');
+        $pending = $_SESSION['stmt_pending'][Tenant::id()][$token] ?? null;
+        $base = self::tmpDir() . '/' . $token;
+        if (!preg_match('/^[a-f0-9]{32}$/', $token) || !$pending || !is_file($base . '.json')) {
+            $this->flash('sie.preview_expired', [], 'error');
+            return $this->redirect('statements');
+        }
+        $held = json_decode((string) file_get_contents($base . '.json'), true);
+        $raw = (string) @file_get_contents($base . '.raw');
+        @unlink($base . '.json');
+        @unlink($base . '.raw');
+        unset($_SESSION['stmt_pending'][Tenant::id()][$token]);
+        if ($r->input('action') !== 'import') {
+            $this->flash('stmt.not_imported', ['name' => $held['meta']['original_name'] ?? ''], 'info');
+            return $this->redirect('statements');
+        }
+        \App\Core\Audit::log(Tenant::id(), 'statement', null, 'ownership_overridden', null, ['file' => $held['meta']['original_name'] ?? '', 'issues' => $held['issues']]);
+        $iid = $this->store($held['parsed'], $held['meta'] + ['raw' => $raw]);
+        return $this->afterUpload($iid ? [$iid] : []);
+    }
+
+    private function store(array $parsed, array $meta): ?int
+    {
+        $iid = StatementService::ingest(Tenant::id(), $parsed, $meta);
+        $imp = StatementService::findImport(Tenant::id(), $iid);
+        if ((int) $imp['line_count'] === 0) {
+            // Every line was already in an earlier file: keep the list clean.
+            StatementService::deleteImport(Tenant::id(), $iid);
+            $this->flash('stmt.all_dups', ['name' => $meta['original_name'], 'count' => (int) $imp['duplicate_count']], 'info');
+            return null;
+        }
+        return $iid;
+    }
+
+    private function afterUpload(array $ids): Response
+    {
         if (!$ids) {
             return $this->redirect('statements');
         }
@@ -79,6 +126,29 @@ final class StatementController extends Controller
         }
         $this->flash('stmt.uploaded_many', ['count' => count($ids)]);
         return $this->redirect('statements');
+    }
+
+    /** Park a file (bytes + what was read, so the AI is not asked twice) until the user answers. */
+    private function hold(string $raw, array $parsed, array $meta, array $issues): array
+    {
+        if (!is_dir(self::tmpDir())) {
+            mkdir(self::tmpDir(), 0770, true);
+        }
+        foreach (glob(self::tmpDir() . '/*') ?: [] as $old) {
+            if (filemtime($old) < time() - 86400) {
+                @unlink($old);
+            }
+        }
+        $token = bin2hex(random_bytes(16));
+        file_put_contents(self::tmpDir() . '/' . $token . '.raw', $raw);
+        file_put_contents(self::tmpDir() . '/' . $token . '.json', json_encode(['parsed' => $parsed, 'meta' => $meta, 'issues' => $issues], JSON_UNESCAPED_UNICODE));
+        $_SESSION['stmt_pending'][Tenant::id()][$token] = $meta['original_name'];
+        return ['token' => $token, 'meta' => $meta, 'parsed' => $parsed, 'issues' => $issues];
+    }
+
+    private static function tmpDir(): string
+    {
+        return rtrim((string) \App\Core\App::config('storage_path', \App\Core\App::root() . '/storage'), '/') . '/tmp/statements';
     }
 
     public function show(Request $r): Response
