@@ -226,6 +226,15 @@
     const diff = $('[data-diff]', root);
     diff.textContent = Money.format(d - c);
     diff.className = 'right mono ' + (d === c && d > 0 && !bad ? 'ok' : (d !== c ? 'bad' : ''));
+    const side = $('[data-diff-side]', root);
+    if (side) {
+      const ok = d === c && d > 0 && !bad;
+      side.textContent = Money.format(d - c);
+      side.className = 'mono ' + (ok ? 'ok' : (d !== c ? 'bad' : ''));
+      const st = $('[data-post-state]', root);
+      st.textContent = ok ? '✓' : (d !== c ? '≠' : '');
+      st.className = 'post-state ' + (ok ? 'ok' : (d !== c ? 'bad' : ''));
+    }
     updateRep();
     suggestSeries();
     return { d, c };
@@ -590,7 +599,7 @@
     $('[data-k=account]', target).focus();
   });
 
-  $('[data-post]', root)?.addEventListener('click', async (e) => {
+  $$('[data-post]', root).forEach((b) => b.addEventListener('click', async (e) => {
     updateRep();
     if (hasRep() && (!$('[data-f=participants]', root).value.trim() || !$('[data-f=purpose]', root).value.trim())) {
       repBox.hidden = false;
@@ -609,7 +618,7 @@
       showErrors([err.message]);
       btn.disabled = false;
     }
-  });
+  }));
 
   // Browse previous/next: save first, then go. Arrow keys work when no field has focus.
   async function goNav(a) {
@@ -626,14 +635,14 @@
     goNav($(`[data-v-nav=${e.key === 'ArrowLeft' ? 'prev' : 'next'}]`, root));
   });
 
-  $('[data-new-voucher]', root)?.addEventListener('click', async (e) => {
-    if (dirty || inFlight) { e.preventDefault(); await save(); if (inFlight) await inFlight; location.href = e.currentTarget.href; }
-  });
+  $$('[data-new-voucher]', root).forEach((a) => a.addEventListener('click', async (e) => {
+    if (dirty || inFlight) { e.preventDefault(); await save(); if (inFlight) await inFlight; location.href = a.href; }
+  }));
 
   // Keyboard: Ctrl/Cmd+S saves now, Ctrl/Cmd+Enter posts
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('[data-post]', root)?.click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $$('[data-post]', root).find((b) => b.offsetParent !== null)?.click(); }
   });
 
   // Save when leaving the page

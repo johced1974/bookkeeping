@@ -475,6 +475,25 @@ tr[hidden] { display: none; }
 .row-delete { display: inline; margin-left: 6px; }
 .btn-danger-text .ico { width: 15px; height: 15px; flex-basis: 15px; margin-right: 6px; }
 
+/* Bokför within reach: side card on wide screens, sticky bottom bar on narrower ones */
+.post-card { position: sticky; top: 84px; z-index: 5; padding: 16px; background: linear-gradient(180deg, #ffffff, #f8faff); }
+.editor-side > .att-card { position: relative; }
+.post-sum { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.post-sum > div { display: flex; flex-direction: column; gap: 2px; }
+.post-sum strong { font-size: 18px; }
+.post-sum strong.ok { color: #059669; } .post-sum strong.bad { color: #dc2626; }
+.post-state { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 99px; font-weight: 800; background: #f1f5f9; color: var(--muted); }
+.post-state.ok { background: #10b981; color: #fff; box-shadow: 0 6px 14px -6px rgba(16,185,129,.9); }
+.post-state.bad { background: #fee2e2; color: #dc2626; }
+.post-state:empty { visibility: hidden; }
+.post-new { display: block; text-align: center; margin-top: 10px; color: var(--muted); }
+.post-new:hover { color: #4f46e5; }
+@media (min-width: 1201px) { .post-bottom { display: none !important; } }
+@media (max-width: 1200px) {
+  .post-card { display: none; }
+  .editor-actions { position: sticky; bottom: 0; z-index: 6; box-shadow: 0 -10px 24px -14px rgba(15,23,42,.35); }
+}
+
 /* Test companies */
 .badge-test { background: linear-gradient(135deg, #f59e0b, #f97316); color: #fff; font-size: 10px; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; vertical-align: middle; box-shadow: 0 2px 6px rgba(249,115,22,.35); }
 .test-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding: 10px 16px; border-radius: 12px; background: linear-gradient(135deg, #fff7ed, #ffedd5); border: 1px solid #fed7aa; color: #9a3412; font-weight: 550; box-shadow: 0 4px 14px rgba(249,115,22,.10); }
@@ -770,7 +789,7 @@ body.ai-open .ai-fab { opacity: 0; pointer-events: none; }
   .user-name { display: none; }
   .year-cards { grid-template-columns: 1fr; }
   .editor-side { display: contents; }
-  .editor-side > .card:first-child { order: -1; margin-bottom: 0; }
+  .editor-side > .att-card { order: -1; margin-bottom: 0; }
 }
 @media (max-width: 640px) {
   input, select, textarea { font-size: 16px; } /* stops iOS zooming into fields */
