@@ -108,7 +108,7 @@ final class StatementAiService
     /**
      * Propose counter accounts. $lines: [id => line row]. Returns [id => ['account' => int, 'text' => string, 'note' => string]].
      */
-    public static function suggestAccounts(int $tenantId, string $kind, int $account, array $lines): array
+    public static function suggestAccounts(int $tenantId, string $kind, int $account, array $lines, array $examples = []): array
     {
         self::requireEnabled();
         if (!$lines) {
@@ -122,6 +122,8 @@ final class StatementAiService
             . "Positive amounts are money in, negative money out. The system adds VAT rows itself for accounts marked [moms x%], so give "
             . "the cost or revenue account, never a 26xx VAT account, unless the line is a VAT payment or refund (then 2650). "
             . "Payments to or from Skatteverket go to 1630. Owner's private withdrawals/deposits: 2893 (AB) or 2013/2018 (EF). "
+            . "Lines of the same kind (e.g. many Swish deposits, the same supplier) should get the same account unless their text shows otherwise. "
+            . "Follow the company's earlier choices listed below when a line is similar. "
             . "text: a short Swedish voucher description. note: brief Swedish note when unsure, else empty.";
         $context = 'Company: ' . $company['name'] . ' (legal form ' . $company['legal_form'] . ")\n"
             . 'VAT registered: ' . ((int) $company['vat_registered'] ? 'yes' : 'no') . "\n\nChart of accounts:\n" . implode("\n", $accounts);
@@ -141,7 +143,10 @@ final class StatementAiService
             'required' => ['lines'],
             'additionalProperties' => false,
         ];
-        $json = self::call($tenantId, $system, $context, [['type' => 'text', 'text' => "Lines (id | date | amount | text | counterparty | reference):\n" . implode("\n", $list)]], $schema);
+        $earlier = array_map(fn ($e) => number_format(((int) $e['amount_ore']) / 100, 2, '.', '') . ' | ' . trim($e['text'] . ' ' . $e['counterparty']) . ' -> ' . $e['account_number'], $examples);
+        $json = self::call($tenantId, $system, $context, [['type' => 'text', 'text' =>
+            ($earlier ? "The company's earlier choices (amount | text -> account):\n" . implode("\n", $earlier) . "\n\n" : '')
+            . "Lines (id | date | amount | text | counterparty | reference):\n" . implode("\n", $list)]], $schema);
         $known = AccountService::map($tenantId);
         $out = [];
         foreach ((array) ($json['lines'] ?? []) as $r) {

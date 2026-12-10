@@ -67,4 +67,8 @@ return [
     'stmt.own_cancel' => 'Avbryt, läs inte in', 'stmt.own_import' => 'Det är rätt företag, läs in ändå',
     'stmt.not_imported' => '{name} lästes inte in.',
     'audit.action.ownership_overridden' => 'Kontoutdrag inläst trots varning om annat företag',
+    'stmt.groups' => 'Liknande rader', 'stmt.groups_sub' => 'Välj motkonto en gång för hela gruppen, tryck Använd och sedan Bokför direkt.',
+    'stmt.group_count' => '{count} rader', 'stmt.group_apply' => 'Använd på alla', 'stmt.group_text_ph' => 'Verifikationstext (valfritt)',
+    'stmt.dir_in' => 'In', 'stmt.dir_out' => 'Ut',
+    'stmt.ai_failed' => 'Kontoförslag med AI misslyckades: {error}',
 ];

@@ -113,6 +113,14 @@ final class StatementController extends Controller
             $this->flash('stmt.all_dups', ['name' => $meta['original_name'], 'count' => (int) $imp['duplicate_count']], 'info');
             return null;
         }
+        // Suggest counter accounts straight away for the lines no rule or earlier booking covered.
+        if (ReceiptAiService::enabled()) {
+            try {
+                StatementService::aiPropose(Tenant::id(), $iid);
+            } catch (ValidationException $e) {
+                \App\Core\Flash::add('info', t('stmt.ai_failed', ['error' => $e->translated()]));
+            }
+        }
         return $iid;
     }
 
@@ -161,7 +169,8 @@ final class StatementController extends Controller
         }
         return $this->view('statements/show', [
             'import' => $import,
-            'lines' => StatementService::lines(Tenant::id(), $id),
+            'lines' => $lines = StatementService::lines(Tenant::id(), $id),
+            'groups' => StatementService::groups($lines),
             'accounts' => AccountService::all(Tenant::id(), true),
             'check' => StatementService::balanceCheck(Tenant::id(), $import),
             'ai' => ReceiptAiService::enabled(),

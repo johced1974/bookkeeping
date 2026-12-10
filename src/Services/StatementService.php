@@ -470,22 +470,75 @@ final class StatementService
         return $n;
     }
 
-    /** Store AI account proposals for open lines without one. Returns how many got a proposal. */
+    /** Store AI account proposals for open lines without one (in batches). Returns how many got a proposal. */
     public static function aiPropose(int $tenantId, int $importId): int
     {
         $import = self::findImport($tenantId, $importId);
         $lines = [];
-        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id LIMIT 200", [$tenantId, $importId]) as $l) {
+        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id", [$tenantId, $importId]) as $l) {
             $p = json_decode((string) $l['proposal_json'], true) ?: [];
             if (empty($p['account'])) {
                 $lines[(int) $l['id']] = $l;
             }
         }
-        $out = StatementAiService::suggestAccounts($tenantId, $import['kind'], (int) $import['account_number'], $lines);
-        foreach ($out as $id => $s) {
-            Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode(['account' => $s['account'], 'text' => $s['text'] ?: $lines[$id]['text'], 'reason' => 'ai', 'note' => $s['note']], JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+        // What the company chose before, so the AI follows its habits.
+        $examples = Db::all(
+            "SELECT x.text, x.counterparty, x.amount_ore, r.account_number FROM bookkeeping_statement_lines x
+             JOIN bookkeeping_voucher_rows r ON r.voucher_id = x.voucher_id AND r.account_number <> x.account_number AND NOT (r.account_number BETWEEN 2600 AND 2699)
+             WHERE x.tenant_id = ? AND x.account_number = ? AND x.status = 'booked' ORDER BY x.id DESC LIMIT 40",
+            [$tenantId, $import['account_number']]
+        );
+        $n = 0;
+        foreach (array_slice(array_chunk($lines, 120, true), 0, 4) as $chunk) {
+            $out = StatementAiService::suggestAccounts($tenantId, $import['kind'], (int) $import['account_number'], $chunk, $examples);
+            foreach ($out as $id => $s) {
+                Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode(['account' => $s['account'], 'text' => $s['text'] ?: $chunk[$id]['text'], 'reason' => 'ai', 'note' => $s['note']], JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+                $n++;
+            }
         }
-        return count($out);
+        return $n;
+    }
+
+    /**
+     * Lines that are "the same kind" and usually share a counter account: Swish/insättning by type,
+     * everything else by counterparty, always split by direction (money in / out).
+     */
+    public static function groupKey(array $l): string
+    {
+        $t = mb_strtolower(trim($l['text'] . ' ' . $l['counterparty']));
+        $dir = (int) $l['amount_ore'] > 0 ? 'in' : 'out';
+        if (preg_match('/^(swish|insättning|överföring|lön|autogiro|e-faktura)\b/u', $t, $m)) {
+            return $m[1] . '|' . $dir;
+        }
+        $k = self::key($t);
+        return $k === '' ? '' : $k . '|' . $dir;
+    }
+
+    /** Groups of 2+ open lines sharing groupKey: [key => ['label','dir','ids'=>[], 'total','account'(most common proposal)]]. */
+    public static function groups(array $lines): array
+    {
+        $g = [];
+        foreach ($lines as $l) {
+            if ($l['status'] !== 'new' || ($k = self::groupKey($l)) === '') {
+                continue;
+            }
+            $g[$k] ??= ['label' => '', 'dir' => explode('|', $k)[1], 'ids' => [], 'total' => 0, 'accounts' => []];
+            $g[$k]['ids'][] = (int) $l['id'];
+            $g[$k]['total'] += (int) $l['amount_ore'];
+            $g[$k]['label'] = $g[$k]['label'] ?: ucfirst(explode('|', $k)[0]);
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (!empty($p['account'])) {
+                $g[$k]['accounts'][(int) $p['account']] = ($g[$k]['accounts'][(int) $p['account']] ?? 0) + 1;
+            }
+        }
+        $g = array_filter($g, fn ($x) => count($x['ids']) >= 2);
+        foreach ($g as &$x) {
+            arsort($x['accounts']);
+            $x['account'] = $x['accounts'] ? (int) array_key_first($x['accounts']) : null;
+        }
+        unset($x);
+        uasort($g, fn ($a, $b) => count($b['ids']) <=> count($a['ids']));
+        return $g;
     }
 
     // ------------------------------------------------------------------ reading
