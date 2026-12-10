@@ -113,6 +113,10 @@ final class StatementController extends Controller
             $this->flash('stmt.all_dups', ['name' => $meta['original_name'], 'count' => (int) $imp['duplicate_count']], 'info');
             return null;
         }
+        // Deposits that surely pay a customer invoice: register the payment now (the invoice is checked off as paid).
+        if ($paid = StatementService::autoPayInvoices(Tenant::id(), $iid)) {
+            $this->flash('stmt.inv_auto', ['count' => $paid]);
+        }
         // Suggest counter accounts straight away for the lines no rule or earlier booking covered.
         if (ReceiptAiService::enabled()) {
             try {
@@ -171,6 +175,7 @@ final class StatementController extends Controller
             'import' => $import,
             'lines' => $lines = StatementService::lines(Tenant::id(), $id),
             'groups' => StatementService::groups($lines),
+            'invoices' => StatementService::invoiceSummary($lines),
             'accounts' => AccountService::all(Tenant::id(), true),
             'check' => StatementService::balanceCheck(Tenant::id(), $import),
             'ai' => ReceiptAiService::enabled(),

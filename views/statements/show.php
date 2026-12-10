@@ -63,6 +63,46 @@ $diffBadge = function (array $c): string {
   <?php endif; ?>
 </section>
 
+<?php if ($invoices): ?>
+<section class="card kx-inv">
+  <h2>🧾 <?= e(t('stmt.inv_title')) ?></h2>
+  <?php foreach (['stmt.inv_checked' => array_merge($invoices['paid'] ?? [], $invoices['overpaid'] ?? []), 'stmt.inv_part_head' => $invoices['partial'] ?? []] as $head => $paidAll): if (!$paidAll) { continue; } ?>
+  <p class="kx-inv-lead"><strong><?= e(t($head)) ?></strong></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($paidAll as $r): ?>
+    <li class="kx-inv-<?= e($r['outcome']) ?>">
+      <a href="<?= e(url('invoices/' . $r['invoice_id'])) ?>"><?= e(t('stmt.inv_label', ['number' => $r['number'], 'customer' => $r['customer']])) ?></a>
+      <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?></span>
+      <?php if ($r['outcome'] === 'paid'): ?><span class="badge badge-ok">✓ <?= e(t('stmt.inv_paid')) ?></span>
+      <?php elseif ($r['outcome'] === 'partial'): ?><span class="badge badge-warn"><?= e(t('stmt.inv_partial')) ?></span>
+        <div class="small"><?= e(t('stmt.inv_partial_d', ['diff' => money($r['remaining']), 'total' => money($r['total'])])) ?></div>
+      <?php else: ?><span class="badge badge-warn"><?= e(t('stmt.inv_over')) ?></span>
+        <div class="small"><?= e(t('stmt.inv_over_d', ['diff' => money($r['excess']), 'total' => money($r['total'])])) ?></div><?php endif; ?>
+    </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endforeach; ?>
+  <?php if (!empty($invoices['already_paid'])): ?>
+  <p class="kx-inv-lead"><strong>⚠ <?= e(t('stmt.inv_double')) ?></strong></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($invoices['already_paid'] as $r): ?>
+    <li><a href="<?= e(url('invoices/' . $r['invoice_id'])) ?>"><?= e(t('stmt.inv_label', ['number' => $r['number'], 'customer' => $r['customer']])) ?></a>
+      <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?></span>
+      <div class="small"><?= e(t('stmt.inv_double_d')) ?></div></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+  <?php if (!empty($invoices['to_check'])): ?>
+  <p class="kx-inv-lead"><strong><?= e(t('stmt.inv_check')) ?></strong> <span class="muted small"><?= e(t('stmt.inv_check_d')) ?></span></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($invoices['to_check'] as $r): ?>
+    <li><?= e($r['text']) ?> <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?> · <?= e(t('stmt.inv_match_' . ($r['match'] ?: 'amount'))) ?></span></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+
 <form method="post" action="<?= e(url('statements/' . $import['id'] . '/act')) ?>" class="card kx-lines" data-lines>
   <?= csrf_field() ?>
   <div class="card-head kx-head">
