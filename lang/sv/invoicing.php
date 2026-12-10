@@ -42,7 +42,7 @@ return [
     'cust.name' => 'Namn', 'cust.org_nr' => 'Org.nr / personnr', 'cust.vat_number' => 'Momsreg.nr (VAT)', 'cust.email' => 'E-post för fakturor', 'cust.phone' => 'Telefon',
     'cust.address1' => 'Adress', 'cust.address2' => 'Adress rad 2', 'cust.postal_code' => 'Postnr', 'cust.city' => 'Ort', 'cust.country' => 'Land (ISO, t.ex. SE)',
     'cust.vat_type' => 'Momstyp', 'cust.vat_se' => 'Sverige (moms)', 'cust.vat_eu' => 'EU-företag (omvänd skattskyldighet)', 'cust.vat_export' => 'Utanför EU (export)',
-    'cust.language' => 'Fakturaspråk', 'cust.terms' => 'Betalningsvillkor (dagar)', 'cust.their_ref' => 'Er referens (standard)', 'cust.notes' => 'Anteckning', 'cust.active' => 'Aktiv',
+    'cust.language' => 'Fakturaspråk', 'cust.terms' => 'Betalningsvillkor (dagar)', 'cust.their_ref' => 'Er referens (standard)', 'cust.notes' => 'Anteckning', 'cust.active' => 'Aktiv', 'cust.attach_pdf' => 'Bifoga alltid PDF i e-posten',
     'cust.outstanding' => 'Obetalt', 'cust.none' => 'Inga kunder ännu.', 'cust.invoices' => 'Fakturor',
 
     'prod.title' => 'Produkter & tjänster', 'prod.sub' => 'Namn, pris och moms som används på fakturor.', 'prod.new' => 'Ny produkt', 'prod.product' => 'Produkt',
@@ -77,6 +77,7 @@ return [
     'inv.pdf_reverse_charge' => 'Omvänd skattskyldighet', 'inv.pdf_export' => 'Export – momsfri försäljning utanför EU',
     'inv.pdf_to_pay' => 'Att betala', 'inv.pdf_ocr' => 'OCR-nummer', 'inv.pdf_org_nr' => 'Org.nr', 'inv.pdf_vat_no' => 'Momsreg.nr', 'inv.pdf_f_skatt' => 'Godkänd för F-skatt',
 
+    'inv.attach_pdf' => 'Bifoga PDF ({file})', 'inv.attach_pdf_help' => 'Utan bilaga måste kunden öppna länken för att se fakturan – då loggas det alltid. Bifoga om kundens ekonomisystem kräver PDF.',
     'inv.delivery_title' => 'Leverans', 'inv.public_link' => 'Kundens fakturalänk (skickas i e-posten)', 'inv.delivery_none' => 'Inte skickad ännu.',
     'inv.ev_emailed' => 'E-post skickad', 'inv.ev_email_opened' => 'E-post öppnad', 'inv.ev_viewed' => 'Fakturan visad via länken', 'inv.ev_downloaded' => 'PDF nedladdad via länken',
     'inv.ev_auto' => 'Troligen automatisk länkskanning, inte en person',

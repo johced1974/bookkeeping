@@ -193,7 +193,7 @@ final class InvoiceController extends Controller
         Tenant::requireWrite();
         $inv = $this->load($r);
         try {
-            $to = InvoiceService::email(Tenant::id(), (int) $inv['id'], (string) ($r->post['to'] ?? ''), (string) ($r->post['subject'] ?? ''), (string) ($r->post['body'] ?? ''));
+            $to = InvoiceService::email(Tenant::id(), (int) $inv['id'], (string) ($r->post['to'] ?? ''), (string) ($r->post['subject'] ?? ''), (string) ($r->post['body'] ?? ''), !empty($r->post['attach_pdf']));
         } catch (\PHPMailer\PHPMailer\Exception $e) {
             error_log('[bookkeeping] invoice mail failed: ' . $e->getMessage());
             $this->flash('inv.mail_failed', ['error' => $e->getMessage()], 'error');

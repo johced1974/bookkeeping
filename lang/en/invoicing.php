@@ -42,7 +42,7 @@ return [
     'cust.name' => 'Name', 'cust.org_nr' => 'Org. no. / personal ID', 'cust.vat_number' => 'VAT number', 'cust.email' => 'Invoice e-mail', 'cust.phone' => 'Phone',
     'cust.address1' => 'Address', 'cust.address2' => 'Address line 2', 'cust.postal_code' => 'Postal code', 'cust.city' => 'City', 'cust.country' => 'Country (ISO, e.g. SE)',
     'cust.vat_type' => 'VAT type', 'cust.vat_se' => 'Sweden (VAT)', 'cust.vat_eu' => 'EU business (reverse charge)', 'cust.vat_export' => 'Outside the EU (export)',
-    'cust.language' => 'Invoice language', 'cust.terms' => 'Payment terms (days)', 'cust.their_ref' => 'Your reference (default)', 'cust.notes' => 'Note', 'cust.active' => 'Active',
+    'cust.language' => 'Invoice language', 'cust.terms' => 'Payment terms (days)', 'cust.their_ref' => 'Your reference (default)', 'cust.notes' => 'Note', 'cust.active' => 'Active', 'cust.attach_pdf' => 'Always attach the PDF to e-mails',
     'cust.outstanding' => 'Unpaid', 'cust.none' => 'No customers yet.', 'cust.invoices' => 'Invoices',
 
     'prod.title' => 'Products & services', 'prod.sub' => 'Name, price and VAT used on invoices.', 'prod.new' => 'New product', 'prod.product' => 'Product',
@@ -76,6 +76,7 @@ return [
     'inv.pdf_reverse_charge' => 'Reverse charge', 'inv.pdf_export' => 'Export – VAT-exempt sale outside the EU',
     'inv.pdf_to_pay' => 'Amount due', 'inv.pdf_ocr' => 'Reference (OCR)', 'inv.pdf_org_nr' => 'Reg. no.', 'inv.pdf_vat_no' => 'VAT no.', 'inv.pdf_f_skatt' => 'Approved for F-tax',
 
+    'inv.attach_pdf' => 'Attach PDF ({file})', 'inv.attach_pdf_help' => 'Without an attachment the customer has to open the link to see the invoice, so it is always logged. Attach it if the customer’s accounting system requires a PDF.',
     'inv.delivery_title' => 'Delivery', 'inv.public_link' => "Customer's invoice link (included in the e-mail)", 'inv.delivery_none' => 'Not sent yet.',
     'inv.ev_emailed' => 'E-mail sent', 'inv.ev_email_opened' => 'E-mail opened', 'inv.ev_viewed' => 'Invoice viewed via the link', 'inv.ev_downloaded' => 'PDF downloaded via the link',
     'inv.ev_auto' => 'Probably an automatic link scan, not a person',
