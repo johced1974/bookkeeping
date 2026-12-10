@@ -20,6 +20,7 @@
       <label class="field"><span><?= e(t('cust.terms')) ?></span><input name="payment_terms" type="number" min="0" max="365"></label>
       <label class="field span-2"><span><?= e(t('cust.their_ref')) ?></span><input name="their_reference"></label>
       <label class="field span-2"><span><?= e(t('cust.notes')) ?></span><input name="notes"></label>
+      <label class="check span-2"><input type="checkbox" name="attach_pdf" value="1"><span><?= e(t('cust.attach_pdf')) ?><small class="muted block"><?= e(t('inv.attach_pdf_help')) ?></small></span></label>
       <?php if (!$inline): ?><label class="check"><input type="checkbox" name="is_active" value="1"><span><?= e(t('cust.active')) ?></span></label><?php endif; ?>
     </div>
     <p class="err small" data-form-error></p>

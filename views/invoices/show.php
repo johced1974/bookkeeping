@@ -107,7 +107,7 @@ $fullyCredited = (bool) array_filter($credits, fn ($c) => $c['status'] !== 'draf
     <label class="field"><span><?= e(t('inv.email_to')) ?></span><input name="to" value="<?= e($email['to']) ?>" required><small class="muted"><?= e(t('inv.email_to_help')) ?></small></label>
     <label class="field"><span><?= e(t('inv.email_subject')) ?></span><input name="subject" value="<?= e($email['subject']) ?>" maxlength="255"></label>
     <label class="field"><span><?= e(t('inv.email_body')) ?></span><textarea name="body" rows="10"><?= e($email['body']) ?></textarea></label>
-    <p class="muted small">📎 <?= e(App\Services\InvoicePdfService::filename($inv)) ?></p>
+    <label class="check"><input type="checkbox" name="attach_pdf" value="1" <?= !empty($email['attach_pdf']) ? 'checked' : '' ?>><span><?= e(t('inv.attach_pdf', ['file' => App\Services\InvoicePdfService::filename($inv)])) ?><small class="muted block"><?= e(t('inv.attach_pdf_help')) ?></small></span></label>
     <div class="dialog-actions"><button type="button" class="btn btn-ghost" data-close><?= e(t('common.cancel')) ?></button><button class="btn btn-primary" <?= $mailEnabled ? '' : 'disabled' ?>>✉ <?= e(t('inv.email_send')) ?></button></div>
   </form>
 </dialog>

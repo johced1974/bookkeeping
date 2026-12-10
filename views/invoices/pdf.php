@@ -31,6 +31,8 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
   .rows th { background: #eef2ff; color: #3730a3; font-size: 7.5pt; text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 7px 8px; border-bottom: 1px solid #c7d2fe; }
   .rows td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
   .r { text-align: right; white-space: nowrap; }
+  .item { font-weight: bold; color: #0f172a; }
+  .item-desc { font-style: italic; color: #64748b; font-size: 8.5pt; margin-top: 2px; }
   .sum td { padding: 3px 8px; }
   .sum .total td { border-top: 2px solid #4f46e5; font-size: 13pt; font-weight: bold; color: #0f172a; padding-top: 8px; }
   .pay { margin-top: 18px; }
@@ -112,7 +114,8 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
   <thead><tr><th style="width:48%"><?= e(t('inv.pdf_description')) ?></th><th class="r"><?= e(t('inv.pdf_qty')) ?></th><th><?= e(t('inv.pdf_unit')) ?></th><th class="r"><?= e(t('inv.pdf_price')) ?></th><th class="r"><?= e(t('inv.pdf_vat')) ?></th><th class="r"><?= e(t('inv.pdf_amount')) ?></th></tr></thead>
   <tbody>
   <?php foreach ($inv['rows'] as $r): ?>
-    <tr><td><?= nl2br(e($r['description'])) ?></td><td class="r"><?= e($qty((int) $r['quantity_centi'])) ?></td><td><?= e($r['unit']) ?></td><td class="r"><?= e($m((int) $r['unit_price_ore'])) ?></td><td class="r"><?= (int) $r['vat_rate'] ?> %</td><td class="r"><?= e($m((int) $r['net_ore'])) ?></td></tr>
+    <?php $lines = preg_split('/\R/', (string) $r['description'], 2); ?>
+    <tr><td><span class="item"><?= e($lines[0]) ?></span><?php if (isset($lines[1]) && trim($lines[1]) !== ''): ?><div class="item-desc"><?= nl2br(e(trim($lines[1]))) ?></div><?php endif; ?></td><td class="r"><?= e($qty((int) $r['quantity_centi'])) ?></td><td><?= e($r['unit']) ?></td><td class="r"><?= e($m((int) $r['unit_price_ore'])) ?></td><td class="r"><?= (int) $r['vat_rate'] ?> %</td><td class="r"><?= e($m((int) $r['net_ore'])) ?></td></tr>
   <?php endforeach; ?>
   </tbody>
 </table>

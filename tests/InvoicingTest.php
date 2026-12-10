@@ -137,7 +137,7 @@ test('e-mail carries the personal link and read pixel; views and downloads are l
     assert_true(str_contains($draft['body'], '/i/' . $inv['public_token']), 'link in default body');
     $dir = sys_get_temp_dir() . '/bookkeeping-test-storage/logs/mail';
     array_map('unlink', glob("$dir/*.eml") ?: []);
-    InvoiceService::email($t, $id, 'kund@example.com', 'Faktura', 'Hej utan länk');
+    InvoiceService::email($t, $id, 'kund@example.com', 'Faktura', 'Hej utan länk', true);
     $eml = (string) file_get_contents((glob("$dir/*.eml") ?: [''])[0]);
     assert_true(str_contains($eml, 'Content-Type: application/pdf'), 'pdf attached');
     assert_true(str_contains($eml, 'text/html'), 'html part');
@@ -162,4 +162,34 @@ test('test companies: invoice PDF and e-mail are marked TEST', function () {
     InvoiceService::email($t, $id, 'kund@example.com', 'Faktura 1', 'Hej');
     $eml = (string) file_get_contents((glob("$dir/*.eml") ?: [''])[0]);
     assert_true(str_contains($eml, 'Subject: [TEST] Faktura 1'), 'subject prefixed');
+});
+
+test('e-mail: falls back to the customer e-mail added after issue, embeds the logo', function () {
+    [$t, , $consult] = inv_setup('invoice');
+    $c = CustomerService::save($t, ['name' => 'Utan mejl AB']);
+    $id = InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [['product_id' => $consult, 'description' => 'Konsult', 'quantity' => '1', 'price' => '1000']]]);
+    $inv = InvoiceService::issue($t, $id);
+    assert_eq('', InvoiceService::emailDraft($t, $inv)['to']);
+    CustomerService::save($t, ['id' => $c, 'name' => 'Utan mejl AB', 'email' => 'sen@example.com', 'is_active' => 1]);
+    assert_eq('sen@example.com', InvoiceService::emailDraft($t, InvoiceService::find($t, $id))['to']);
+    $png = tempnam(sys_get_temp_dir(), 'logo');
+    $im = imagecreatetruecolor(20, 10); imagepng($im, $png);
+    App\Services\InvoicePdfService::storeLogo($t, $png);
+    $dir = sys_get_temp_dir() . '/bookkeeping-test-storage/logs/mail';
+    array_map('unlink', glob("$dir/*.eml") ?: []);
+    InvoiceService::email($t, $id, 'sen@example.com', 'Faktura', 'Hej');
+    assert_true(!str_contains((string) file_get_contents((glob("$dir/*.eml") ?: [''])[0]), 'application/pdf'), 'no PDF by default');
+    $eml = (string) file_get_contents((glob("$dir/*.eml") ?: [''])[0]);
+    assert_true(str_contains($eml, 'Content-ID: <company-logo>'), 'logo embedded');
+    assert_true(str_contains(App\Services\InvoicePdfService::html($t, InvoiceService::find($t, $id)), 'data:image/png;base64'), 'logo on invoice');
+});
+
+test('e-mail: link only by default, PDF attached for customers who want it', function () {
+    [$t, , $consult] = inv_setup('invoice');
+    $c = CustomerService::save($t, ['name' => 'Vill ha PDF AB', 'email' => 'pdf@example.com', 'attach_pdf' => '1']);
+    $id = InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [['product_id' => $consult, 'description' => 'Konsult', 'quantity' => '1', 'price' => '1000']]]);
+    $inv = InvoiceService::issue($t, $id);
+    assert_true(InvoiceService::emailDraft($t, $inv)['attach_pdf'], 'customer default');
+    [, $c2] = [null, CustomerService::save($t, ['name' => 'Länk AB'])];
+    assert_eq(0, (int) CustomerService::find($t, $c2)['attach_pdf']);
 });

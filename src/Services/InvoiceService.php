@@ -669,12 +669,12 @@ final class InvoiceService
     {
         if ($lang === 'en') {
             return $kind === 'credit'
-                ? ['Credit note {number} from {company}', "Hello,\n\nPlease find attached credit note {number} from {company}, amount {total}.\n\nView online: {link}\n\nKind regards\n{company}"]
-                : ['Invoice {number} from {company}', "Hello,\n\nPlease find attached invoice {number} from {company}.\n\nAmount due: {total}\nDue date: {due_date}\nPay to: {payment}\nReference (OCR): {ocr}\n\nView and download the invoice: {link}\n\nKind regards\n{company}"];
+                ? ['Credit note {number} from {company}', "Hello,\n\nHere is credit note {number} from {company}, amount {total}.\n\nView online: {link}\n\nKind regards\n{company}"]
+                : ['Invoice {number} from {company}', "Hello,\n\nHere is invoice {number} from {company}.\n\nAmount due: {total}\nDue date: {due_date}\nPay to: {payment}\nReference (OCR): {ocr}\n\nView and download the invoice: {link}\n\nKind regards\n{company}"];
         }
         return $kind === 'credit'
-            ? ['Kreditfaktura {number} från {company}', "Hej!\n\nBifogat finns kreditfaktura {number} från {company} på {total}.\n\nVisa online: {link}\n\nVänliga hälsningar\n{company}"]
-            : ['Faktura {number} från {company}', "Hej!\n\nBifogat finns faktura {number} från {company}.\n\nAtt betala: {total}\nFörfallodag: {due_date}\nBetala till: {payment}\nOCR-nummer: {ocr}\n\nVisa och ladda ner fakturan: {link}\n\nVänliga hälsningar\n{company}"];
+            ? ['Kreditfaktura {number} från {company}', "Hej!\n\nHär kommer kreditfaktura {number} från {company} på {total}.\n\nVisa online: {link}\n\nVänliga hälsningar\n{company}"]
+            : ['Faktura {number} från {company}', "Hej!\n\nHär kommer faktura {number} från {company}.\n\nAtt betala: {total}\nFörfallodag: {due_date}\nBetala till: {payment}\nOCR-nummer: {ocr}\n\nVisa och ladda ner fakturan: {link}\n\nVänliga hälsningar\n{company}"];
     }
 
     /** Subject and body for the send dialog, from the company template or the default, with placeholders filled in. */
@@ -689,11 +689,17 @@ final class InvoiceService
             $body = (string) $s['email_body'];
         }
         $ph = self::placeholders($tenantId, $inv);
-        return ['to' => $inv['customer_email'], 'subject' => strtr($subject, $ph), 'body' => strtr($body, $ph)];
+        // The customer's e-mail may have been added after the invoice was issued: fall back to the current one.
+        $to = $inv['customer_email'];
+        if ($to === '' && $inv['customer_id']) {
+            $to = (string) (CustomerService::find($tenantId, (int) $inv['customer_id'])['email'] ?? '');
+        }
+        $attach = $inv['customer_id'] ? (bool) (CustomerService::find($tenantId, (int) $inv['customer_id'])['attach_pdf'] ?? false) : false;
+        return ['to' => $to, 'attach_pdf' => $attach, 'subject' => strtr($subject, $ph), 'body' => strtr($body, $ph)];
     }
 
     /** E-mail the invoice PDF. @return string[] recipients */
-    public static function email(int $tenantId, int $id, string $to, string $subject, string $body): array
+    public static function email(int $tenantId, int $id, string $to, string $subject, string $body, bool $attachPdf = false): array
     {
         $inv = self::find($tenantId, $id);
         if (!$inv) {
@@ -723,9 +729,32 @@ final class InvoiceService
             $body = rtrim($body) . "\n\n" . ($inv['language'] === 'en' ? 'View and download the invoice: ' : 'Visa och ladda ner fakturan: ') . $link;
         }
         $body = mb_substr($body, 0, 10000);
-        $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">'
-            . preg_replace('~(https?://[^\s<]+)~', '<a href="$1">$1</a>', nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8')))
-            . '</div><img src="' . htmlspecialchars(self::publicUrl($inv, '/p.gif'), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;border:0">';
+        // Company logo (Fakturainställningar) as an inline image at the top of the e-mail.
+        $embedded = [];
+        $logoHtml = '';
+        $logoFile = self::settings($tenantId)['logo_path'] ? InvoicePdfService::logoDir() . '/' . basename((string) self::settings($tenantId)['logo_path']) : null;
+        if ($logoFile && is_file($logoFile)) {
+            $embedded[] = ['cid' => 'company-logo', 'content' => (string) file_get_contents($logoFile), 'name' => 'logo.' . pathinfo($logoFile, PATHINFO_EXTENSION), 'mime' => (new \finfo(FILEINFO_MIME_TYPE))->file($logoFile) ?: 'image/png'];
+            $logoHtml = '<div style="margin:0 0 20px"><img src="cid:company-logo" alt="" style="max-height:60px;max-width:220px;border:0"></div>';
+        }
+        // In the HTML version the line with the link becomes a big button: opening the invoice through it is the reliable delivery proof.
+        $button = '<div style="margin:22px 0"><a href="' . htmlspecialchars($link, ENT_QUOTES) . '" style="display:inline-block;background:#4f46e5;background-image:linear-gradient(135deg,#4f46e5,#7c3aed);color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:15px;padding:13px 26px;border-radius:10px">'
+            . htmlspecialchars($inv['language'] === 'en' ? ($inv['kind'] === 'credit' ? 'View credit note' : 'View and download invoice') : ($inv['kind'] === 'credit' ? 'Visa kreditfakturan' : 'Visa och ladda ner fakturan'), ENT_QUOTES) . ' &rarr;</a></div>';
+        $parts = [];
+        $placed = false;
+        foreach (preg_split('/\R/', $body) as $line) {
+            if (!$placed && str_contains($line, $link)) {
+                $parts[] = $button;
+                $placed = true;
+                continue;
+            }
+            $parts[] = preg_replace('~(https?://[^\s<]+)~', '<a href="$1" style="color:#4f46e5">$1</a>', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')) . '<br>';
+        }
+        if (!$placed) {
+            $parts[] = $button;
+        }
+        $html = $logoHtml . '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">' . implode("\n", $parts) . '</div>'
+            . '<img src="' . htmlspecialchars(self::publicUrl($inv, '/p.gif'), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;border:0">';
         $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
         $s = self::settings($tenantId);
         $bcc = $s['email_bcc_self'] && filter_var($tenant['email'], FILTER_VALIDATE_EMAIL) ? [$tenant['email']] : [];
@@ -733,13 +762,14 @@ final class InvoiceService
             $recipients,
             mb_substr((!empty($tenant['is_test']) ? '[TEST] ' : '') . (trim($subject) ?: 'Faktura ' . $inv['number']), 0, 255),
             $body,
-            [['name' => InvoicePdfService::filename($inv), 'content' => InvoicePdfService::render($tenantId, $inv), 'mime' => 'application/pdf']],
+            $attachPdf ? [['name' => InvoicePdfService::filename($inv), 'content' => InvoicePdfService::render($tenantId, $inv), 'mime' => 'application/pdf']] : [],
             $tenant['name'],
             (string) $tenant['email'],
             $bcc,
-            $html
+            $html,
+            $embedded
         );
-        self::logEvent($inv + ['tenant_id' => $tenantId], 'emailed', implode(', ', $recipients));
+        self::logEvent($inv + ['tenant_id' => $tenantId], 'emailed', implode(', ', $recipients) . ($attachPdf ? ' (+ PDF)' : ''));
         Db::update('bookkeeping_invoices', ['sent_at' => gmdate('Y-m-d H:i:s'), 'sent_to' => mb_substr(implode(', ', $recipients), 0, 500)], ['id' => $id, 'tenant_id' => $tenantId]);
         Audit::log($tenantId, 'invoice', $id, 'emailed', null, ['to' => $recipients, 'subject' => $subject]);
         return $recipients;

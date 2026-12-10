@@ -52,6 +52,7 @@ final class CustomerService
             'country' => strtoupper(substr($s('country', 2) ?: 'SE', 0, 2)),
             'vat_type' => in_array($in['vat_type'] ?? 'se', self::VAT_TYPES, true) ? ($in['vat_type'] ?? 'se') : 'se',
             'language' => ($in['language'] ?? 'sv') === 'en' ? 'en' : 'sv',
+            'attach_pdf' => !empty($in['attach_pdf']) ? 1 : 0,
             'payment_terms' => max(0, min(365, (int) ($in['payment_terms'] ?? 30))),
             'their_reference' => $s('their_reference'),
             'notes' => $s('notes', 1000),
