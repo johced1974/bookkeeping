@@ -199,3 +199,84 @@ test('statements: a customer payment pays the open invoice (OCR in the text)', f
     assert_eq(1, $res['posted'], 'invoice payment is always posted through invoicing');
     assert_eq('paid', \App\Services\InvoiceService::find($t, $id)['status']);
 });
+
+test('statements: warns when the file belongs to another company', function () {
+    $t = make_company(); // Testbolaget AB, 556677-8899
+    $p = StatementParser::parse(skattekonto_csv(), 'Skattekonto.csv');
+    assert_eq('556677-8899', $p['holder_orgnr']);
+    assert_eq('Testbolaget AB', $p['holder_name']);
+    assert_eq([], StatementService::ownershipIssues($t, $p, 'tax', 1630), 'own Skattekonto passes');
+
+    // Another of the user's companies.
+    $uid = (int) \App\Core\Auth::id();
+    \App\Services\TenantService::create(['name' => 'Andra Bolaget AB', 'org_nr' => '556123-4567', 'vat_registered' => '1', 'vat_period' => 'quarter'], $uid, 2026);
+    $other = StatementParser::parse(str_replace('556677-8899 Testbolaget AB', '556123-4567 Andra Bolaget AB', skattekonto_csv()), 'Skattekonto.csv');
+    $issues = StatementService::ownershipIssues($t, $other, 'tax', 1630);
+    assert_eq('stmt.own_orgnr', $issues[0][0]);
+    assert_eq(['stmt.own_is_other', ['company' => 'Andra Bolaget AB']], $issues[1]);
+
+    // Name only (no org.nr in the file).
+    assert_eq([], StatementService::ownershipIssues($t, ['holder_name' => 'TESTBOLAGET AB'] + $p, 'bank', 1930));
+    assert_eq('stmt.own_name', StatementService::ownershipIssues($t, ['holder_orgnr' => '', 'holder_name' => 'Kalles Bygg AB', 'account_ref' => ''], 'bank', 1930)[0][0]);
+
+    // Bank account: first upload sets the account, a different account number later is flagged.
+    $bank = StatementParser::parse(swedbank_csv(), 'a.csv');
+    assert_eq('8327-1234567', $bank['account_ref']);
+    assert_eq([], StatementService::ownershipIssues($t, $bank, 'bank', 1930));
+    StatementService::ingest($t, $bank, ['kind' => 'bank', 'account' => 1930]);
+    assert_eq([], StatementService::ownershipIssues($t, $bank, 'bank', 1930), 'same account again is fine');
+    $bank2 = $bank;
+    $bank2['account_ref'] = '8327-7654321';
+    assert_eq('stmt.own_account_new', StatementService::ownershipIssues($t, $bank2, 'bank', 1930)[0][0]);
+});
+
+test('statements: similar lines are grouped (Swish deposits, same supplier)', function () {
+    $t = make_company();
+    $mk = fn ($d, $a, $txt) => ['date' => $d, 'amount' => $a, 'text' => $txt, 'counterparty' => '', 'reference' => '', 'balance' => null, 'ref' => ''];
+    $id = StatementService::ingest($t, ['format' => 'csv', 'lines' => [
+        $mk('2026-03-01', 50000, 'Swish från Anna Svensson'), $mk('2026-03-02', 75000, 'Swish från Bo Ek'), $mk('2026-03-03', 20000, 'Swish från Cia'),
+        $mk('2026-03-04', -9900, 'Swish till Kalle'),
+        $mk('2026-03-05', -45000, 'KORTKÖP 260304 BAUHAUS'), $mk('2026-03-09', -12000, 'KORTKÖP 260308 BAUHAUS'),
+        $mk('2026-03-10', -3000, 'KORTKÖP 260309 ICA'),
+    ]], ['kind' => 'bank', 'account' => 1930]);
+    $g = StatementService::groups(StatementService::lines($t, $id));
+    assert_eq(['swish|in', 'bauhaus|out'], array_keys($g));
+    assert_eq(3, count($g['swish|in']['ids']));
+    assert_eq(145000, $g['swish|in']['total']);
+    assert_eq(2, count($g['bauhaus|out']['ids']));
+});
+
+test('statements: deposits check off invoices: full, too little, too much, already paid', function () {
+    [$t, $c, $consult] = inv_setup('invoice');
+    $mkInv = function (string $qty) use ($t, $c, $consult) {
+        $id = \App\Services\InvoiceService::createDraft($t, ['customer_id' => $c, 'invoice_date' => '2026-03-01', 'rows' => [
+            ['product_id' => $consult, 'description' => 'Konsult', 'quantity' => $qty, 'price' => '1000'],
+        ]]);
+        return \App\Services\InvoiceService::issue($t, $id);
+    };
+    $a = $mkInv('1'); // 1 250
+    $b = $mkInv('2'); // 2 500
+    $c2 = $mkInv('4'); // 5 000
+    $mk = fn ($d, $amt, $txt) => ['date' => $d, 'amount' => $amt, 'text' => $txt, 'counterparty' => '', 'reference' => '', 'balance' => null, 'ref' => ''];
+    $imp = StatementService::ingest($t, ['format' => 'csv', 'lines' => [
+        $mk('2026-03-20', 125000, 'BG INB ' . $a['ocr']),            // exact, by OCR
+        $mk('2026-03-21', 240000, 'Betalning faktura ' . $b['number']), // 100 kr too little
+        $mk('2026-03-22', 510000, 'OCR ' . $c2['ocr']),             // 100 kr too much
+        $mk('2026-03-23', 125000, 'BG INB ' . $a['ocr']),            // the first invoice again
+        $mk('2026-03-24', 777700, 'Swish Okänd'),                     // no match
+    ]], ['kind' => 'bank', 'account' => 1930]);
+    assert_eq(4, StatementService::autoPayInvoices($t, $imp));
+    $inv = fn ($x) => \App\Services\InvoiceService::find($t, (int) $x['id']);
+    assert_eq('paid', $inv($a)['status']);
+    assert_eq('issued', $inv($b)['status'], 'part payment keeps it open');
+    assert_eq(240000, (int) $inv($b)['paid_ore']);
+    assert_eq('paid', $inv($c2)['status']);
+    $sum = StatementService::invoiceSummary(StatementService::lines($t, $imp));
+    assert_eq(1, count($sum['paid']));
+    assert_eq(10000, $sum['partial'][0]['remaining']);
+    assert_eq(10000, $sum['overpaid'][0]['excess']);
+    assert_eq(125000, $sum['already_paid'][0]['excess']);
+    assert_true(!isset($sum['to_check']), 'nothing uncertain');
+    $adv = (int) Db::value('SELECT SUM(credit_ore - debit_ore) FROM bookkeeping_voucher_rows WHERE tenant_id = ? AND account_number = 2420', [$t]);
+    assert_eq(135000, $adv, 'excess + double payment on 2420');
+});

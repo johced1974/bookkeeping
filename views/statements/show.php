@@ -63,6 +63,46 @@ $diffBadge = function (array $c): string {
   <?php endif; ?>
 </section>
 
+<?php if ($invoices): ?>
+<section class="card kx-inv">
+  <h2>🧾 <?= e(t('stmt.inv_title')) ?></h2>
+  <?php foreach (['stmt.inv_checked' => array_merge($invoices['paid'] ?? [], $invoices['overpaid'] ?? []), 'stmt.inv_part_head' => $invoices['partial'] ?? []] as $head => $paidAll): if (!$paidAll) { continue; } ?>
+  <p class="kx-inv-lead"><strong><?= e(t($head)) ?></strong></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($paidAll as $r): ?>
+    <li class="kx-inv-<?= e($r['outcome']) ?>">
+      <a href="<?= e(url('invoices/' . $r['invoice_id'])) ?>"><?= e(t('stmt.inv_label', ['number' => $r['number'], 'customer' => $r['customer']])) ?></a>
+      <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?></span>
+      <?php if ($r['outcome'] === 'paid'): ?><span class="badge badge-ok">✓ <?= e(t('stmt.inv_paid')) ?></span>
+      <?php elseif ($r['outcome'] === 'partial'): ?><span class="badge badge-warn"><?= e(t('stmt.inv_partial')) ?></span>
+        <div class="small"><?= e(t('stmt.inv_partial_d', ['diff' => money($r['remaining']), 'total' => money($r['total'])])) ?></div>
+      <?php else: ?><span class="badge badge-warn"><?= e(t('stmt.inv_over')) ?></span>
+        <div class="small"><?= e(t('stmt.inv_over_d', ['diff' => money($r['excess']), 'total' => money($r['total'])])) ?></div><?php endif; ?>
+    </li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endforeach; ?>
+  <?php if (!empty($invoices['already_paid'])): ?>
+  <p class="kx-inv-lead"><strong>⚠ <?= e(t('stmt.inv_double')) ?></strong></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($invoices['already_paid'] as $r): ?>
+    <li><a href="<?= e(url('invoices/' . $r['invoice_id'])) ?>"><?= e(t('stmt.inv_label', ['number' => $r['number'], 'customer' => $r['customer']])) ?></a>
+      <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?></span>
+      <div class="small"><?= e(t('stmt.inv_double_d')) ?></div></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+  <?php if (!empty($invoices['to_check'])): ?>
+  <p class="kx-inv-lead"><strong><?= e(t('stmt.inv_check')) ?></strong> <span class="muted small"><?= e(t('stmt.inv_check_d')) ?></span></p>
+  <ul class="kx-inv-list">
+    <?php foreach ($invoices['to_check'] as $r): ?>
+    <li><?= e($r['text']) ?> <span class="mono"><?= e(money($r['received'])) ?></span> <span class="muted small"><?= e($r['date']) ?> · <?= e(t('stmt.inv_match_' . ($r['match'] ?: 'amount'))) ?></span></li>
+    <?php endforeach; ?>
+  </ul>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
+
 <form method="post" action="<?= e(url('statements/' . $import['id'] . '/act')) ?>" class="card kx-lines" data-lines>
   <?= csrf_field() ?>
   <div class="card-head kx-head">
@@ -74,6 +114,20 @@ $diffBadge = function (array $c): string {
       <button class="btn btn-ghost" formaction="<?= e(url('statements/' . $import['id'] . '/ai')) ?>" formnovalidate data-busy-btn="<?= e(t('stmt.ai_busy')) ?>" name="sel[]" value="0">✨ <?= e(t('stmt.btn_ai')) ?></button>
     <?php endif; ?>
   </div>
+  <?php if ($w && $groups): $gi = 0; ?>
+  <div class="kx-groups">
+    <div class="kx-groups-h"><strong><?= e(t('stmt.groups')) ?></strong> <span class="muted small"><?= e(t('stmt.groups_sub')) ?></span></div>
+    <?php foreach ($groups as $gk => $g): $gi++; ?>
+    <div class="kx-group" data-group="g<?= $gi ?>">
+      <div class="kx-group-name"><strong><?= e($g['label']) ?></strong> <span class="badge <?= $g['dir'] === 'in' ? 'badge-ok' : '' ?>"><?= e(t($g['dir'] === 'in' ? 'stmt.dir_in' : 'stmt.dir_out')) ?></span>
+        <div class="muted small"><?= e(t('stmt.group_count', ['count' => count($g['ids'])])) ?> · <span class="mono"><?= e(money($g['total'])) ?></span></div></div>
+      <input class="input-sm kx-acc" list="kx-accounts" data-group-acc value="<?= e($fmtAcc($g['account'])) ?>" placeholder="<?= e(t('stmt.col_counter')) ?>">
+      <input class="input-sm kx-vtext" data-group-text placeholder="<?= e(t('stmt.group_text_ph')) ?>">
+      <button type="button" class="btn btn-ghost btn-sm" data-group-apply><?= e(t('stmt.group_apply')) ?></button>
+    </div>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
   <datalist id="kx-accounts"><?php foreach ($accounts as $a): ?><option value="<?= (int) $a['number'] ?> <?= e($a['name_sv']) ?>"></option><?php endforeach; ?></datalist>
   <div class="table-scroll">
   <table class="table kx-table">
@@ -86,7 +140,8 @@ $diffBadge = function (array $c): string {
     <?php foreach ($lines as $l): if (!$showAll && $l['status'] !== 'new') { continue; }
       $p = json_decode((string) $l['proposal_json'], true) ?: [];
       $isNew = $l['status'] === 'new'; ?>
-      <tr class="kx-<?= e($l['status']) ?>">
+      <?php $gid = ''; $n = 0; foreach ($groups as $g) { $n++; if (in_array((int) $l['id'], $g['ids'], true)) { $gid = 'g' . $n; break; } } ?>
+      <tr class="kx-<?= e($l['status']) ?>"<?= $gid ? ' data-in-group="' . $gid . '"' : '' ?>>
         <td class="kx-cb"><?php if ($w && $l['status'] !== 'booked'): ?><input type="checkbox" name="sel[]" value="<?= (int) $l['id'] ?>" data-row<?= $isNew && !empty($p['account']) ? ' data-ready' : '' ?>><?php endif; ?></td>
         <td class="nowrap mono"><?= e($l['booking_date']) ?></td>
         <td><div class="kx-text"><?= e($l['text']) ?></div>
@@ -131,6 +186,17 @@ $diffBadge = function (array $c): string {
   // Editing a line ticks it.
   f.querySelectorAll('.kx-acc, .kx-vtext').forEach(function (i) {
     i.addEventListener('input', function () { var c = i.closest('tr').querySelector('input[data-row]'); if (c) c.checked = true; });
+  });
+  // One account for a whole group of similar rows (e.g. all Swish deposits).
+  f.querySelectorAll('[data-group]').forEach(function (g) {
+    g.querySelector('[data-group-apply]').addEventListener('click', function () {
+      var acc = g.querySelector('[data-group-acc]').value, txt = g.querySelector('[data-group-text]').value, n = 0;
+      f.querySelectorAll('tr[data-in-group="' + g.dataset.group + '"]').forEach(function (tr) {
+        var a = tr.querySelector('.kx-acc'), t = tr.querySelector('.kx-vtext'), c = tr.querySelector('input[data-row]');
+        if (a) a.value = acc; if (t && txt) t.value = txt; if (c) c.checked = true; tr.classList.add('kx-flash'); n++;
+      });
+      this.textContent = '✓ ' + n;
+    });
   });
   f.querySelectorAll('[data-confirm]').forEach(function (b) {
     b.addEventListener('click', function (e) { if (!confirm(b.dataset.confirm)) e.preventDefault(); });

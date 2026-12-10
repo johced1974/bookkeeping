@@ -111,6 +111,77 @@ final class StatementService
     }
 
     /**
+     * Does the file look like it belongs to another company? Compares the holder's org.nr and name, and the account
+     * number, with the open company, its earlier uploads and the user's other companies. Returns [[key, params], ...];
+     * empty when nothing points elsewhere (a file without these details is never flagged).
+     */
+    public static function ownershipIssues(int $tenantId, array $parsed, string $kind, int $account): array
+    {
+        $issues = [];
+        $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        $mine = OrgNr::normalize((string) $tenant['org_nr']);
+        $fileOrg = OrgNr::normalize((string) ($parsed['holder_orgnr'] ?? ''));
+        $fileName = trim((string) ($parsed['holder_name'] ?? ''));
+        $other = function (string $sql, array $p): ?string {
+            // Only companies this user is a member of are named; anything else stays anonymous.
+            $uid = Auth::id();
+            $row = $uid ? Db::one($sql . ' AND EXISTS (SELECT 1 FROM bookkeeping_memberships m WHERE m.tenant_id = t.id AND m.user_id = ?) LIMIT 1', [...$p, $uid]) : null;
+            return $row['name'] ?? null;
+        };
+        if ($fileOrg && $mine && $fileOrg !== $mine) {
+            $name = $other('SELECT t.name FROM bookkeeping_tenants t WHERE t.id <> ? AND REPLACE(t.org_nr, \'-\', \'\') IN (?, ?)', [$tenantId, str_replace('-', '', $fileOrg), '19' . str_replace('-', '', $fileOrg)]);
+            $issues[] = ['stmt.own_orgnr', ['found' => $fileOrg . ($fileName !== '' ? ' ' . $fileName : ''), 'expected' => $mine]];
+            if ($name) {
+                $issues[] = ['stmt.own_is_other', ['company' => $name]];
+            }
+        } elseif (!$fileOrg && $fileName !== '' && !self::sameName($fileName, (string) $tenant['name'])) {
+            $issues[] = ['stmt.own_name', ['found' => $fileName, 'expected' => $tenant['name']]];
+        }
+        $ref = preg_replace('/\D/', '', (string) ($parsed['account_ref'] ?? '')) ?? '';
+        if ($kind === 'bank' && strlen($ref) >= 6) {
+            $tail = substr($ref, -7);
+            $usedElsewhere = $other(
+                'SELECT t.name FROM bookkeeping_statement_imports i JOIN bookkeeping_tenants t ON t.id = i.tenant_id
+                 WHERE i.tenant_id <> ? AND i.account_ref <> \'\' AND RIGHT(REGEXP_REPLACE(i.account_ref, \'[^0-9]\', \'\'), 7) = ?', [$tenantId, $tail]
+            );
+            if ($usedElsewhere) {
+                $issues[] = ['stmt.own_account_other', ['account' => $parsed['account_ref'], 'company' => $usedElsewhere]];
+            } else {
+                $known = array_values(array_unique(array_filter(array_map(
+                    fn ($r) => (string) $r,
+                    array_column(Db::all('SELECT account_ref FROM bookkeeping_statement_imports WHERE tenant_id = ? AND account_number = ? AND account_ref <> \'\'', [$tenantId, $account]), 'account_ref')
+                ))));
+                $iban = preg_replace('/\D/', '', (string) $tenant['iban']) ?? '';
+                $matchesKnown = false;
+                foreach ($known as $k) {
+                    $matchesKnown = $matchesKnown || substr(preg_replace('/\D/', '', $k) ?? '', -7) === $tail;
+                }
+                $matchesIban = strlen($iban) >= 7 && substr($iban, -7) === $tail;
+                if (!$matchesKnown && !$matchesIban && ($known || strlen($iban) >= 7)) {
+                    $issues[] = ['stmt.own_account_new', ['account' => $parsed['account_ref'], 'known' => $known ? implode(', ', $known) : $tenant['iban']]];
+                }
+            }
+        }
+        return $issues;
+    }
+
+    /** "Testbolaget AB" vs "TESTBOLAGET i Sverige AB": same when one name's main words are all in the other. */
+    public static function sameName(string $a, string $b): bool
+    {
+        $words = function (string $s): array {
+            $s = mb_strtolower($s);
+            $s = (string) preg_replace('/\b(ab|aktiebolag|hb|kb|handelsbolag|ek ?för|ekonomisk förening|enskild firma|ef|publ|i|och|&)\b/u', ' ', $s);
+            return array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', $s) ?: [], fn ($w) => mb_strlen($w) >= 2));
+        };
+        $x = $words($a);
+        $y = $words($b);
+        if (!$x || !$y) {
+            return true;
+        }
+        return !array_diff($x, $y) || !array_diff($y, $x);
+    }
+
+    /**
      * Same line in two overlapping files → same fingerprint. The bank's own reference wins; otherwise date, amount, text,
      * balance and the number of identical lines before it in the file (two equal coffees on one day are two lines).
      */
@@ -237,8 +308,10 @@ final class StatementService
                 return $p;
             }
         } else {
-            if ($amount > 0 && ($inv = self::matchInvoice($tenantId, $l))) {
-                return ['account' => 1510, 'text' => 'Inbetalning faktura ' . $inv['number'] . ' ' . $inv['customer_name'], 'reason' => 'invoice', 'invoice_id' => (int) $inv['id']];
+            if ($amount > 0 && ($m = self::matchInvoice($tenantId, $l))) {
+                $inv = $m['invoice'];
+                return ['account' => 1510, 'text' => 'Inbetalning faktura ' . $inv['number'] . ' ' . $inv['customer_name'], 'reason' => 'invoice',
+                        'invoice_id' => (int) $inv['id'], 'match' => $m['how'], 'confident' => $m['confident']];
             }
             if (preg_match('/skatteverket|skattekonto|\bskv\b/iu', $text) && ($p = $ok(['account' => self::TAX_ACCOUNT, 'text' => 'Skattekonto', 'reason' => 'rule']))) {
                 return $p;
@@ -291,22 +364,132 @@ final class StatementService
         return $acc ? ['account' => (int) $acc, 'text' => $text, 'reason' => 'history', 'from_voucher' => (int) $v['id']] : null;
     }
 
-    /** An open customer invoice paid by this line: same remaining amount, and its OCR or number in the text if several fit. */
-    private static function matchInvoice(int $tenantId, array $l): ?array
+    /**
+     * The customer invoice a deposit pays. Strong matches: the invoice's OCR or number in the text/reference (whatever
+     * the amount), or the exact amount from a customer named in the text. Weaker: exact amount alone (one candidate),
+     * or the only open invoice of a customer named in the text. Returns ['invoice', 'how', 'confident'] or null.
+     */
+    public static function matchInvoice(int $tenantId, array $l): ?array
     {
         try {
-            $cands = Db::all("SELECT id, number, ocr, customer_name, total_ore - paid_ore AS remaining FROM bookkeeping_invoices
-                              WHERE tenant_id = ? AND status = 'issued' AND kind = 'invoice' AND total_ore - paid_ore = ?", [$tenantId, (int) $l['amount_ore']]);
+            $all = Db::all("SELECT id, number, ocr, customer_name, status, total_ore, paid_ore, total_ore - paid_ore AS remaining FROM bookkeeping_invoices
+                            WHERE tenant_id = ? AND kind = 'invoice' AND status IN ('issued','paid') AND number IS NOT NULL ORDER BY id DESC LIMIT 2000", [$tenantId]);
         } catch (\PDOException) {
             return null;
         }
-        $hay = ' ' . preg_replace('/\D+/', ' ', $l['text'] . ' ' . $l['reference']) . ' ';
-        foreach ($cands as $c) {
-            if (($c['ocr'] !== '' && str_contains($hay, ' ' . $c['ocr'] . ' ')) || ($c['number'] !== null && str_contains($hay, ' ' . $c['number'] . ' '))) {
-                return $c;
+        $amount = (int) $l['amount_ore'];
+        $digits = ' ' . preg_replace('/\D+/', ' ', $l['text'] . ' ' . $l['reference'] . ' ' . $l['counterparty']) . ' ';
+        $words = ' ' . mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $l['text'] . ' ' . $l['counterparty'] . ' ' . $l['reference'])) . ' ';
+        $named = function (array $inv) use ($words): bool {
+            $name = mb_strtolower((string) preg_replace('/\b(ab|aktiebolag|hb|kb|ek för|i)\b/iu', ' ', (string) $inv['customer_name']));
+            $parts = array_filter(preg_split('/[^\p{L}\p{N}]+/u', $name) ?: [], fn ($w) => mb_strlen($w) >= 3);
+            return $parts && !array_filter($parts, fn ($w) => !str_contains($words, ' ' . $w . ' '));
+        };
+        // 1. OCR or invoice number in the text: an open invoice first, else an already paid one (double payment).
+        $byRef = array_values(array_filter($all, fn ($i) => ($i['ocr'] !== '' && str_contains($digits, ' ' . $i['ocr'] . ' '))
+            || (strlen((string) $i['number']) >= 4 && str_contains($digits, ' ' . $i['number'] . ' '))
+            || preg_match('/\b(faktura|fakt|fakturanr|fnr|inv|invoice|nr)\.?\s*#?\s*' . (int) $i['number'] . '\b/iu', $l['text'] . ' ' . $l['reference'])));
+        usort($byRef, fn ($a, $b) => ($a['status'] === 'issued' ? 0 : 1) <=> ($b['status'] === 'issued' ? 0 : 1));
+        if ($byRef) {
+            return ['invoice' => $byRef[0], 'how' => 'reference', 'confident' => true];
+        }
+        $open = array_values(array_filter($all, fn ($i) => $i['status'] === 'issued' && (int) $i['remaining'] > 0));
+        $exact = array_values(array_filter($open, fn ($i) => (int) $i['remaining'] === $amount));
+        $exactNamed = array_values(array_filter($exact, $named));
+        if (count($exactNamed) === 1) {
+            return ['invoice' => $exactNamed[0], 'how' => 'amount_name', 'confident' => true];
+        }
+        if (count($exact) === 1) {
+            return ['invoice' => $exact[0], 'how' => 'amount', 'confident' => false];
+        }
+        $namedOpen = array_values(array_filter($open, $named));
+        if (count($namedOpen) === 1) {
+            return ['invoice' => $namedOpen[0], 'how' => 'name', 'confident' => false];
+        }
+        return null;
+    }
+
+    /**
+     * Register a deposit as payment of a customer invoice. Paid in full, part payment (the rest stays open),
+     * overpayment (the excess on 2420 Förskott från kunder) or an invoice that was already paid (all on 2420).
+     * The outcome is kept on the line for the summary. Returns the main voucher id.
+     */
+    public static function payInvoice(int $tenantId, array $l, int $invoiceId, string $series = 'A'): int
+    {
+        return Db::transaction(function () use ($tenantId, $l, $invoiceId, $series) {
+            $inv = Db::one('SELECT * FROM bookkeeping_invoices WHERE tenant_id = ? AND id = ? FOR UPDATE', [$tenantId, $invoiceId]);
+            if (!$inv) {
+                throw new HttpException(404);
+            }
+            $amount = (int) $l['amount_ore'];
+            $remaining = (int) $inv['total_ore'] - (int) $inv['paid_ore'];
+            $applied = $inv['status'] === 'issued' && $remaining > 0 ? min($amount, $remaining) : 0;
+            $vid = $excessVid = null;
+            if ($applied > 0) {
+                $pid = InvoiceService::registerPayment($tenantId, $invoiceId, $l['booking_date'], $applied, (int) $l['account_number'], 'Kontoutdrag');
+                $vid = (int) Db::value('SELECT voucher_id FROM bookkeeping_invoice_payments WHERE id = ?', [$pid]);
+            }
+            $excess = $amount - $applied;
+            if ($excess > 0) {
+                $excessVid = VoucherService::createPosted($tenantId, [
+                    'date' => $l['booking_date'], 'series' => $series,
+                    'description' => ($applied ? 'Överbetalning faktura ' : 'Inbetalning, faktura redan betald ') . $inv['number'] . ' ' . $inv['customer_name'],
+                    'rows' => [
+                        ['account' => (string) $l['account_number'], 'debit' => Money::toDecimal($excess), 'credit' => ''],
+                        ['account' => '2420', 'debit' => '', 'credit' => Money::toDecimal($excess)],
+                    ],
+                ], 'statement');
+            }
+            $result = [
+                'invoice_id' => $invoiceId, 'number' => (int) $inv['number'], 'customer' => (string) $inv['customer_name'],
+                'total' => (int) $inv['total_ore'], 'received' => $amount, 'applied' => $applied, 'excess' => $excess,
+                'remaining' => $remaining - $applied, 'excess_voucher_id' => $excessVid,
+                'outcome' => $applied === 0 ? 'already_paid' : ($excess > 0 ? 'overpaid' : ($applied < $remaining ? 'partial' : 'paid')),
+            ];
+            $p = json_decode((string) ($l['proposal_json'] ?? ''), true) ?: [];
+            Db::update('bookkeeping_statement_lines', ['status' => 'booked', 'voucher_id' => $vid ?? $excessVid, 'invoice_id' => $invoiceId,
+                'proposal_json' => json_encode(['invoice_result' => $result] + $p, JSON_UNESCAPED_UNICODE)], ['id' => $l['id']]);
+            return (int) ($vid ?? $excessVid);
+        });
+    }
+
+    /** Book the deposits that surely pay an invoice (OCR/number, or exact amount from the named customer). Returns how many. */
+    public static function autoPayInvoices(int $tenantId, int $importId): int
+    {
+        $n = 0;
+        foreach (Db::all("SELECT l.* FROM bookkeeping_statement_lines l JOIN bookkeeping_statement_imports i ON i.id = l.import_id
+                          WHERE l.tenant_id = ? AND l.import_id = ? AND l.status = 'new' AND i.kind = 'bank' AND l.invoice_id IS NOT NULL AND l.amount_ore > 0
+                          ORDER BY l.booking_date, l.id", [$tenantId, $importId]) as $l) {
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (empty($p['confident'])) {
+                continue;
+            }
+            try {
+                self::payInvoice($tenantId, $l, (int) $l['invoice_id']);
+                $n++;
+            } catch (ValidationException) {
+                // e.g. a locked period: left open for the user.
             }
         }
-        return count($cands) === 1 ? $cands[0] : null;
+        if ($n) {
+            Audit::log($tenantId, 'statement', $importId, 'invoices_paid', null, ['count' => $n]);
+        }
+        return $n;
+    }
+
+    /** Invoice outcomes of an import's lines, for the summary: [outcome => [result, ...]]. */
+    public static function invoiceSummary(array $lines): array
+    {
+        $out = [];
+        foreach ($lines as $l) {
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (!empty($p['invoice_result']) && $l['status'] === 'booked') {
+                $out[$p['invoice_result']['outcome']][] = $p['invoice_result'] + ['date' => $l['booking_date']];
+            } elseif ($l['status'] === 'new' && ($p['reason'] ?? '') === 'invoice' && empty($p['confident'])) {
+                $out['to_check'][] = ['invoice_id' => (int) $p['invoice_id'], 'text' => $p['text'], 'received' => (int) $l['amount_ore'], 'date' => $l['booking_date'], 'match' => $p['match'] ?? ''];
+            }
+        }
+        return $out;
     }
 
     // ------------------------------------------------------------------ booking
@@ -358,10 +541,11 @@ final class StatementService
             $text = trim((string) ($c['text'] ?? '')) ?: (string) ($p['text'] ?? $l['text']);
             try {
                 // A customer payment goes through invoicing, so the invoice is marked paid as well.
-                if ($l['invoice_id'] && $counter === 1510 && ($p['reason'] ?? '') === 'invoice') {
-                    $pid = InvoiceService::registerPayment($tenantId, (int) $l['invoice_id'], $l['booking_date'], (int) $l['amount_ore'], (int) $l['account_number'], 'Kontoutdrag');
-                    $vid = (int) Db::value('SELECT voucher_id FROM bookkeeping_invoice_payments WHERE id = ?', [$pid]);
+                if ($l['invoice_id'] && $counter === 1510 && ($p['reason'] ?? '') === 'invoice' && (int) $l['amount_ore'] > 0) {
+                    self::payInvoice($tenantId, $l, (int) $l['invoice_id'], $series);
                     $res['posted']++;
+                    $res['created']++;
+                    continue;
                 } else {
                     $input = ['date' => $l['booking_date'], 'series' => $series, 'description' => mb_substr($text !== '' ? $text : 'Kontoutdrag', 0, 255),
                               'rows' => self::rowsFor($tenantId, $l, $counter, $l['kind'])];
@@ -399,22 +583,75 @@ final class StatementService
         return $n;
     }
 
-    /** Store AI account proposals for open lines without one. Returns how many got a proposal. */
+    /** Store AI account proposals for open lines without one (in batches). Returns how many got a proposal. */
     public static function aiPropose(int $tenantId, int $importId): int
     {
         $import = self::findImport($tenantId, $importId);
         $lines = [];
-        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id LIMIT 200", [$tenantId, $importId]) as $l) {
+        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id", [$tenantId, $importId]) as $l) {
             $p = json_decode((string) $l['proposal_json'], true) ?: [];
             if (empty($p['account'])) {
                 $lines[(int) $l['id']] = $l;
             }
         }
-        $out = StatementAiService::suggestAccounts($tenantId, $import['kind'], (int) $import['account_number'], $lines);
-        foreach ($out as $id => $s) {
-            Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode(['account' => $s['account'], 'text' => $s['text'] ?: $lines[$id]['text'], 'reason' => 'ai', 'note' => $s['note']], JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+        // What the company chose before, so the AI follows its habits.
+        $examples = Db::all(
+            "SELECT x.text, x.counterparty, x.amount_ore, r.account_number FROM bookkeeping_statement_lines x
+             JOIN bookkeeping_voucher_rows r ON r.voucher_id = x.voucher_id AND r.account_number <> x.account_number AND NOT (r.account_number BETWEEN 2600 AND 2699)
+             WHERE x.tenant_id = ? AND x.account_number = ? AND x.status = 'booked' ORDER BY x.id DESC LIMIT 40",
+            [$tenantId, $import['account_number']]
+        );
+        $n = 0;
+        foreach (array_slice(array_chunk($lines, 120, true), 0, 4) as $chunk) {
+            $out = StatementAiService::suggestAccounts($tenantId, $import['kind'], (int) $import['account_number'], $chunk, $examples);
+            foreach ($out as $id => $s) {
+                Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode(['account' => $s['account'], 'text' => $s['text'] ?: $chunk[$id]['text'], 'reason' => 'ai', 'note' => $s['note']], JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+                $n++;
+            }
         }
-        return count($out);
+        return $n;
+    }
+
+    /**
+     * Lines that are "the same kind" and usually share a counter account: Swish/insättning by type,
+     * everything else by counterparty, always split by direction (money in / out).
+     */
+    public static function groupKey(array $l): string
+    {
+        $t = mb_strtolower(trim($l['text'] . ' ' . $l['counterparty']));
+        $dir = (int) $l['amount_ore'] > 0 ? 'in' : 'out';
+        if (preg_match('/^(swish|insättning|överföring|lön|autogiro|e-faktura)\b/u', $t, $m)) {
+            return $m[1] . '|' . $dir;
+        }
+        $k = self::key($t);
+        return $k === '' ? '' : $k . '|' . $dir;
+    }
+
+    /** Groups of 2+ open lines sharing groupKey: [key => ['label','dir','ids'=>[], 'total','account'(most common proposal)]]. */
+    public static function groups(array $lines): array
+    {
+        $g = [];
+        foreach ($lines as $l) {
+            if ($l['status'] !== 'new' || ($k = self::groupKey($l)) === '') {
+                continue;
+            }
+            $g[$k] ??= ['label' => '', 'dir' => explode('|', $k)[1], 'ids' => [], 'total' => 0, 'accounts' => []];
+            $g[$k]['ids'][] = (int) $l['id'];
+            $g[$k]['total'] += (int) $l['amount_ore'];
+            $g[$k]['label'] = $g[$k]['label'] ?: ucfirst(explode('|', $k)[0]);
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (!empty($p['account'])) {
+                $g[$k]['accounts'][(int) $p['account']] = ($g[$k]['accounts'][(int) $p['account']] ?? 0) + 1;
+            }
+        }
+        $g = array_filter($g, fn ($x) => count($x['ids']) >= 2);
+        foreach ($g as &$x) {
+            arsort($x['accounts']);
+            $x['account'] = $x['accounts'] ? (int) array_key_first($x['accounts']) : null;
+        }
+        unset($x);
+        uasort($g, fn ($a, $b) => count($b['ids']) <=> count($a['ids']));
+        return $g;
     }
 
     // ------------------------------------------------------------------ reading

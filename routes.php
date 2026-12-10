@@ -108,6 +108,7 @@ $r->get('/reports/balance', [Rep::class, 'balance']);
 
 $r->get('/statements', [\App\Controllers\StatementController::class, 'index']);
 $r->post('/statements', [\App\Controllers\StatementController::class, 'upload']);
+$r->post('/statements/confirm', [\App\Controllers\StatementController::class, 'confirm']);
 $r->get('/statements/{id}', [\App\Controllers\StatementController::class, 'show']);
 $r->post('/statements/{id}/act', [\App\Controllers\StatementController::class, 'act']);
 $r->post('/statements/{id}/ai', [\App\Controllers\StatementController::class, 'ai']);

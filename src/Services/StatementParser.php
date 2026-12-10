@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\ValidationException;
+use App\Services\OrgNr;
 
 /**
  * Reads bank and Skattekonto statements without AI:
@@ -28,6 +29,8 @@ final class StatementParser
         'balance' => ['bokfört saldo', 'saldo', 'balance', 'disponibelt belopp'],
         'text' => ['beskrivning', 'text/mottagare', 'text', 'transaktionstext', 'rubrik', 'transaktion', 'specifikation', 'transaktionstyp', 'description', 'transaction', 'händelse'],
         'counterparty' => ['namn', 'mottagare', 'avsändare', 'motpart', 'name', 'counterparty', 'payee'],
+        'account' => ['kontonummer', 'account number', 'konto'],
+        'clearing' => ['clearingnummer', 'clearing'],
         'reference' => ['referens', 'meddelande', 'ocr', 'reference', 'message', 'verifikationsnummer'],
     ];
 
@@ -81,9 +84,11 @@ final class StatementParser
         if (!$stmts) {
             throw new ValidationException('stmt.unreadable');
         }
-        $out = ['format' => 'camt053', 'kind_hint' => 'bank', 'account_ref' => '', 'opening' => null, 'closing' => null, 'lines' => []];
+        $out = ['format' => 'camt053', 'kind_hint' => 'bank', 'account_ref' => '', 'holder_name' => '', 'holder_orgnr' => '', 'opening' => null, 'closing' => null, 'lines' => []];
         foreach ($stmts as $st) {
             $out['account_ref'] = $out['account_ref'] ?: ($s($st, 'Acct/Id/IBAN') ?: $s($st, 'Acct/Id/Othr/Id'));
+            $out['holder_name'] = $out['holder_name'] ?: $s($st, 'Acct/Ownr/Nm');
+            $out['holder_orgnr'] = $out['holder_orgnr'] ?: (OrgNr::normalize($s($st, 'Acct/Ownr/Id/OrgId/Othr/Id')) ?? '');
             foreach ($x($st, 'Bal') as $bal) {
                 $code = $s($bal, 'Tp/CdOrPrtry/Cd');
                 $amt = self::amount($s($bal, 'Amt'));
@@ -132,7 +137,7 @@ final class StatementParser
     /** Turn rows of cells into statement lines using the header row. */
     private static function fromRows(array $rows, string $format): array
     {
-        $out = ['format' => $format, 'kind_hint' => null, 'account_ref' => '', 'opening' => null, 'closing' => null, 'lines' => []];
+        $out = ['format' => $format, 'kind_hint' => null, 'account_ref' => '', 'holder_name' => '', 'holder_orgnr' => '', 'opening' => null, 'closing' => null, 'lines' => []];
         $map = null;
         foreach ($rows as $i => $row) {
             $cells = array_map(fn ($c) => trim((string) $c), $row);
@@ -144,6 +149,19 @@ final class StatementParser
                     if (stripos($joined, 'skattekonto') !== false) {
                         $out['kind_hint'] = 'tax';
                     }
+                    // Org.nr / personnummer of the holder ("Skattekonto 556677-8899 Testbolaget AB").
+                    if (!$out['holder_orgnr'] && preg_match_all('/(?<![\d-])(\d{6}|\d{8})-?(\d{4})(?![\d-])/', $joined, $mm, PREG_SET_ORDER)) {
+                        foreach ($mm as $m) {
+                            if ($n = OrgNr::normalize($m[1] . $m[2])) {
+                                $out['holder_orgnr'] = $n;
+                                $rest = trim((string) preg_replace('/^.*?' . preg_quote($m[0], '/') . '[\s,:;-]*/u', '', $joined));
+                                if ($rest !== '' && preg_match('/\p{L}/u', $rest)) {
+                                    $out['holder_name'] = mb_substr($rest, 0, 120);
+                                }
+                                break;
+                            }
+                        }
+                    }
                     if (!$out['account_ref'] && preg_match('/\b(SE\d{2}[\d ]{10,30}|\d{4}[- ,]\d[\d -]{5,14}\d)\b/', $joined, $m)) {
                         $out['account_ref'] = trim($m[1]);
                     }
@@ -154,6 +172,9 @@ final class StatementParser
                 continue;
             }
             $get = fn (string $k) => isset($map[$k]) ? ($cells[$map[$k]] ?? '') : '';
+            if (!$out['account_ref'] && $get('account') !== '') {
+                $out['account_ref'] = trim(($get('clearing') !== '' ? $get('clearing') . '-' : '') . $get('account'));
+            }
             $text = $get('text');
             $date = self::date($get('date'));
             $balance = self::amount($get('balance'));
