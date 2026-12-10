@@ -100,7 +100,7 @@ final class Tenant
                 return 'invoicing';
             }
         }
-        foreach (['/vouchers', '/accounts', '/years', '/year', '/reports', '/sie', '/statements', '/bokslut', '/company/api', '/api/v1/vouchers', '/api/v1/accounts',
+        foreach (['/vouchers', '/accounts', '/years', '/year', '/reports', '/sie', '/statements', '/supplier-invoices', '/bokslut', '/company/api', '/api/v1/vouchers', '/api/v1/accounts',
                   '/api/vouchers', '/api/accounts', '/api/attachments', '/api/ai', '/api/assistant'] as $pre) {
             if ($p === $pre || str_starts_with($p, $pre . '/')) {
                 return 'bookkeeping';

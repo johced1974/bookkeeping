@@ -313,6 +313,11 @@ final class StatementService
                 return ['account' => 1510, 'text' => 'Inbetalning faktura ' . $inv['number'] . ' ' . $inv['customer_name'], 'reason' => 'invoice',
                         'invoice_id' => (int) $inv['id'], 'match' => $m['how'], 'confident' => $m['confident']];
             }
+            if ($amount < 0 && ($m = SupplierInvoiceService::matchPayment($tenantId, $l))) {
+                $si = $m['invoice'];
+                return ['account' => SupplierInvoiceService::DEBT_ACCOUNT, 'text' => trim('Betalning lev.faktura ' . $si['invoice_number'] . ' ' . $si['supplier_name']),
+                        'reason' => 'supplier_invoice', 'supplier_invoice_id' => (int) $si['id'], 'match' => $m['how'], 'confident' => $m['confident']];
+            }
             if (preg_match('/skatteverket|skattekonto|\bskv\b/iu', $text) && ($p = $ok(['account' => self::TAX_ACCOUNT, 'text' => 'Skattekonto', 'reason' => 'rule']))) {
                 return $p;
             }
@@ -478,6 +483,40 @@ final class StatementService
         return $n;
     }
 
+    /** Book a withdrawal as the payment of a supplier invoice and link the line to the payment verifikat. */
+    public static function paySupplierInvoice(int $tenantId, array $l, int $supplierInvoiceId): int
+    {
+        return Db::transaction(function () use ($tenantId, $l, $supplierInvoiceId) {
+            $vid = SupplierInvoiceService::registerPayment($tenantId, $supplierInvoiceId, $l['booking_date'], (int) $l['account_number'], -(int) $l['amount_ore'], 'statement');
+            Db::update('bookkeeping_statement_lines', ['status' => 'booked', 'voucher_id' => $vid], ['id' => $l['id']]);
+            return $vid;
+        });
+    }
+
+    /** Book the withdrawals that surely pay a supplier invoice (OCR/invoice number, or exact amount to the named supplier). */
+    public static function autoPaySupplierInvoices(int $tenantId, int $importId): int
+    {
+        $n = 0;
+        foreach (Db::all("SELECT l.* FROM bookkeeping_statement_lines l JOIN bookkeeping_statement_imports i ON i.id = l.import_id
+                          WHERE l.tenant_id = ? AND l.import_id = ? AND l.status = 'new' AND i.kind = 'bank' AND l.amount_ore < 0
+                          ORDER BY l.booking_date, l.id", [$tenantId, $importId]) as $l) {
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (($p['reason'] ?? '') !== 'supplier_invoice' || empty($p['confident']) || empty($p['supplier_invoice_id'])) {
+                continue;
+            }
+            try {
+                self::paySupplierInvoice($tenantId, $l, (int) $p['supplier_invoice_id']);
+                $n++;
+            } catch (ValidationException) {
+                // e.g. already paid by hand, or a locked period: left open for the user.
+            }
+        }
+        if ($n) {
+            Audit::log($tenantId, 'statement', $importId, 'supplier_invoices_paid', null, ['count' => $n]);
+        }
+        return $n;
+    }
+
     /** Invoice outcomes of an import's lines, for the summary: [outcome => [result, ...]]. */
     public static function invoiceSummary(array $lines): array
     {
@@ -541,6 +580,14 @@ final class StatementService
             $counter = ctype_digit($accIn) ? (int) $accIn : null;
             $text = trim((string) ($c['text'] ?? '')) ?: (string) ($p['text'] ?? $l['text']);
             try {
+                // A payment of a supplier invoice marks the bill paid (series E, 2440 against the bank).
+                if ($counter === SupplierInvoiceService::DEBT_ACCOUNT && ($p['reason'] ?? '') === 'supplier_invoice' && !empty($p['supplier_invoice_id'])
+                    && (int) $l['amount_ore'] < 0 && $l['kind'] === 'bank') {
+                    self::paySupplierInvoice($tenantId, $l, (int) $p['supplier_invoice_id']);
+                    $res['posted']++;
+                    $res['created']++;
+                    continue;
+                }
                 // A customer payment goes through invoicing, so the invoice is marked paid as well.
                 if ($l['invoice_id'] && $counter === 1510 && ($p['reason'] ?? '') === 'invoice' && (int) $l['amount_ore'] > 0) {
                     self::payInvoice($tenantId, $l, (int) $l['invoice_id']);

@@ -21,13 +21,21 @@ $state = [
     'readonly' => (bool) $readonly,
     'ai' => App\Services\ReceiptAiService::enabled(),
     'vat_registered' => (bool) App\Core\Tenant::current()['vat_registered'],
+    'sinv' => $sinv,
+    'cash_method' => (bool) $cash_method,
     'attachments' => array_map(fn ($a) => ['id' => (int) $a['id'], 'name' => $a['original_name'], 'size' => (int) $a['size_bytes'], 'mime' => $a['mime_type'], 'url' => url('attachments/' . $a['id'])], $attachments),
 ];
 $jsI18n = [];
 foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', 'conflict', 'post_confirm', 'posted_ok', 'unknown_account', 'upload_failed', 'remove_attachment', 'type_to_search', 'no_match', 'draft_autosave', 'posted_autosave', 'balance_hint', 'create_account', 'create_account_title', 'account_number', 'account_name', 'vat_box', 'vat_box_none', 'create', 'cancel', 'ai_read', 'ai_reading', 'ai_filled', 'ai_replace', 'ai_failed', 'ai_check', 'ai_unknown_accounts', 'vat_rate', 'vat_row', 'ai_thinking', 'ai_revised', 'dup_file', 'dup_amount', 'dup_continue', 'dup_cancel', 'dup_removed', 'take_photo', 'cam_flash_on', 'cam_flash_off', 'cam_failed', 'row_text_ph', 'debit_ph', 'credit_ph', 'rep_missing'] as $k) {
     $jsI18n[$k] = t('editor.' . $k);
 }
+foreach (['doc_receipt_ai', 'doc_supplier_ai', 'post_cash_confirm', 'rebooked_2440', 'rebooked_1930'] as $k) {
+    $jsI18n['sinv_' . $k] = t('sinv.' . $k);
+}
+$sv = $sinv + ['supplier' => '', 'orgnr' => '', 'number' => '', 'invoice_date' => '', 'due_date' => '', 'total' => '', 'currency' => 'SEK', 'ocr' => '', 'bankgiro' => '', 'plusgiro' => '', 'status' => 'unpaid'];
+$showDocType = !empty($sinv['enabled']) || $attachments;
 ?>
+<link rel="stylesheet" href="<?= e(asset('supplier.css')) ?>">
 <div class="voucher-editor" data-voucher-editor>
   <div class="page-head">
     <div>
@@ -70,6 +78,33 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <select data-f="series" <?= $readonly || $state['status'] === 'posted' ? 'disabled' : '' ?>><?php foreach ($series as $s): ?><option value="<?= e($s['code']) ?>" <?= $s['code'] === $state['series'] ? 'selected' : '' ?>><?= e($s['code']) ?> – <?= e($s['name']) ?></option><?php endforeach; ?></select></label>
         <label class="field field-grow"><span><?= e(t('common.description')) ?></span><input data-f="description" value="<?= e($state['description']) ?>" placeholder="<?= e(t('vouchers.description_ph')) ?>" maxlength="255" <?= $readonly ? 'readonly' : '' ?> autocomplete="off"></label>
       </div>
+
+      <div class="doc-type" data-doctype<?= $showDocType ? '' : ' hidden' ?>>
+        <span class="doc-type-label"><?= e(t('sinv.doc_question')) ?></span>
+        <div class="seg doc-seg" role="radiogroup">
+          <button type="button" role="radio" class="seg-item<?= empty($sinv['enabled']) ? ' on' : '' ?>" data-doc="receipt" <?= $readonly || ($sv['status'] === 'paid') ? 'disabled' : '' ?>>🧾 <?= e(t('sinv.doc_receipt')) ?></button>
+          <button type="button" role="radio" class="seg-item<?= !empty($sinv['enabled']) ? ' on' : '' ?>" data-doc="supplier_invoice" <?= $readonly ? 'disabled' : '' ?>>📥 <?= e(t('sinv.doc_supplier')) ?></button>
+        </div>
+      </div>
+      <fieldset class="sinv-box" data-sinv<?= empty($sinv['enabled']) ? ' hidden' : '' ?>>
+        <legend><span class="sinv-ico">📥</span> <?= e(t('sinv.box_title')) ?>
+          <?php if ($sv['status'] === 'paid'): ?><span class="badge badge-ok"><?= e(t('sinv.state_paid')) ?> <?= e($sv['paid_date']) ?></span>
+          <?php elseif (!empty($sinv['id'])): ?><span class="badge badge-blue"><?= e(t('sinv.state_unpaid')) ?></span><?php endif; ?></legend>
+        <p class="sinv-hint"><?= e(t($cash_method ? 'sinv.box_hint_cash' : 'sinv.box_hint')) ?></p>
+        <div class="sinv-grid">
+          <label class="field sinv-wide"><span><?= e(t('sinv.supplier')) ?></span><input data-s="supplier" value="<?= e($sv['supplier']) ?>" maxlength="191" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span><?= e(t('sinv.number')) ?></span><input data-s="number" value="<?= e($sv['number']) ?>" maxlength="64" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span><?= e(t('sinv.invoice_date')) ?></span><input type="date" data-s="invoice_date" value="<?= e($sv['invoice_date']) ?>" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span><?= e(t('sinv.due_date')) ?></span><input type="date" data-s="due_date" value="<?= e($sv['due_date']) ?>" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span><?= e(t('sinv.to_pay')) ?></span><span class="sinv-amt"><input data-s="total" value="<?= e($sv['total']) ?>" inputmode="decimal" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>><input data-s="currency" value="<?= e($sv['currency']) ?>" maxlength="3" class="sinv-cur" aria-label="<?= e(t('sinv.currency')) ?>" <?= $readonly ? 'readonly' : '' ?>></span></label>
+          <label class="field"><span>OCR</span><input data-s="ocr" value="<?= e($sv['ocr']) ?>" inputmode="numeric" maxlength="64" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span>Bankgiro</span><input data-s="bankgiro" value="<?= e($sv['bankgiro']) ?>" maxlength="20" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>></label>
+          <label class="field"><span>Plusgiro</span><input data-s="plusgiro" value="<?= e($sv['plusgiro']) ?>" maxlength="20" autocomplete="off" <?= $readonly ? 'readonly' : '' ?>></label>
+          <input type="hidden" data-s="orgnr" value="<?= e($sv['orgnr']) ?>">
+        </div>
+        <div class="sinv-foot"><a class="link small" href="<?= e(url('supplier-invoices')) ?>"><?= e(t('sinv.to_list')) ?> →</a>
+          <?php if (!empty($sinv['payment_voucher_id']) && $v && (int) $sinv['payment_voucher_id'] !== (int) $v['id']): ?><a class="link small" href="<?= e(url('vouchers/' . $sinv['payment_voucher_id'])) ?>"><?= e(t('sinv.show_payment')) ?> →</a><?php endif; ?></div>
+      </fieldset>
 
       <div class="rows-wrap">
         <table class="rows-table">

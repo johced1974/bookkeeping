@@ -75,6 +75,7 @@ final class ReceiptAiService
             . 'Description: ' . ($current['description'] ?? '') . "\n"
             . 'Representation participants: ' . ($current['participants'] ?? '') . "\n"
             . 'Representation purpose: ' . ($current['purpose'] ?? '') . "\n"
+            . 'Document type in the editor: ' . (!empty($current['supplier_invoice']) ? 'supplier_invoice (unpaid bill)' : 'not marked as a supplier invoice') . "\n"
             . "Rows (account | text | debit | credit, Swedish number format):\n" . ($rows ? implode("\n", $rows) : '(no rows yet)') . "\n\n"
             . ($content ? "The attached document(s) above are the underlag for this verifikat.\n\n" : '')
             . "The user's instruction (follow it, and return the complete revised verifikat):\n" . mb_substr($instruction, 0, 2000)];
@@ -123,8 +124,24 @@ final class ReceiptAiService
             . "- The rows must balance: total debit equals total credit. Amounts in SEK with two decimals as plain numbers (e.g. 1234.50).\n"
             . "- Split VAT: book input VAT (ingående moms) on 2640/2641 when the company is VAT registered and the VAT is deductible; "
             . "otherwise include the VAT in the cost. Representation and private costs follow Swedish deduction rules.\n"
-            . "- For a purchase paid by the company's card or bank, credit 1930 unless the document shows another payment method "
-            . "(e.g. 2440 for an unpaid supplier invoice when the company uses the invoice method, 1910 for cash).\n"
+            . "- First decide document_type:\n"
+            . "  * supplier_invoice: a bill (faktura) to the company that is still to be paid: it has payment details such as "
+            . "förfallodatum/due date, betalningsvillkor (e.g. 30 dagar netto), OCR, bankgiro/plusgiro or IBAN to pay to, and is NOT marked as "
+            . "already paid. Invoices from utilities, rent, accountants, telecom, consultants and wholesalers are usually this.\n"
+            . "  * receipt: proof of a purchase that is already paid (kvitto, kassakvitto, kortköp, Swish, an online order or "
+            . "invoice marked Betald/Paid/Betalt med kort, or 'Ingen betalning krävs').\n"
+            . "  * sales_invoice: an invoice the company itself has issued to its customer. other: anything else.\n"
+            . "  When in doubt between receipt and supplier_invoice, a document titled Faktura/Invoice with a due date and no paid marking is a supplier_invoice.\n"
+            . "- supplier_invoice: ALWAYS credit 2440 Leverantörsskulder with the total to pay (whatever the accounting method: the app "
+            . "books kontantmetoden companies on the payment day itself). date = the invoice date (fakturadatum). Fill the invoice object: "
+            . "invoice_number, invoice_date, due_date (if only payment terms are given, invoice date + those days; empty if unknown), total "
+            . "(amount to pay incl. VAT, in the invoice currency), vat (VAT amount), currency (ISO code), ocr (OCR/reference number to pay with, "
+            . "digits only), bankgiro, plusgiro, supplier_orgnr. For a foreign currency, book the SEK amount if shown, else convert at a "
+            . "reasonable rate and say so in notes.\n"
+            . "- receipt (already paid): credit 1930 for the company's card or bank, 1910 for cash, unless the document or the user "
+            . "says otherwise. The invoice object fields are empty strings for anything that is not a supplier_invoice.\n"
+            . "- When revising, the user may say what kind of document it is (e.g. 'detta är en lev. faktura', 'betald med kort'): "
+            . "set document_type accordingly and rebook the payment side (2440 vs 1930/2893).\n"
             . "- Paid privately by the owner or an employee (utlägg, e.g. a private card): for a limited company (AB) credit a "
             . "short-term liability to that person (2893 or 2890) instead of 1930; for a sole trader (EF) credit 2018 Övriga egna insättningar.\n"
             . "- For a sales invoice issued by the company, debit 1510 (or 1930 if paid) and credit the matching sales and output VAT accounts.\n"
@@ -163,10 +180,28 @@ final class ReceiptAiService
                     ],
                 ],
                 'notes' => ['type' => 'string'],
+                'document_type' => ['type' => 'string', 'enum' => ['receipt', 'supplier_invoice', 'sales_invoice', 'other']],
+                'invoice' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'invoice_number' => ['type' => 'string'],
+                        'invoice_date' => ['type' => 'string', 'description' => 'YYYY-MM-DD or empty'],
+                        'due_date' => ['type' => 'string', 'description' => 'YYYY-MM-DD or empty'],
+                        'total' => ['type' => 'number', 'description' => 'Amount to pay incl. VAT, 0 if unknown'],
+                        'vat' => ['type' => 'number'],
+                        'currency' => ['type' => 'string'],
+                        'ocr' => ['type' => 'string'],
+                        'bankgiro' => ['type' => 'string'],
+                        'plusgiro' => ['type' => 'string'],
+                        'supplier_orgnr' => ['type' => 'string'],
+                    ],
+                    'required' => ['invoice_number', 'invoice_date', 'due_date', 'total', 'vat', 'currency', 'ocr', 'bankgiro', 'plusgiro', 'supplier_orgnr'],
+                    'additionalProperties' => false,
+                ],
                 'participants' => ['type' => 'string', 'description' => 'Representation: participants (names and companies), else empty'],
                 'purpose' => ['type' => 'string', 'description' => 'Representation: purpose, else empty'],
             ],
-            'required' => ['date', 'supplier', 'description', 'rows', 'notes', 'participants', 'purpose'],
+            'required' => ['date', 'supplier', 'description', 'rows', 'notes', 'document_type', 'invoice', 'participants', 'purpose'],
             'additionalProperties' => false,
         ];
 
@@ -174,6 +209,7 @@ final class ReceiptAiService
         @set_time_limit(180);
         $client = new Client(
             apiKey: (string) App::config('anthropic_api_key'),
+            baseUrl: ((string) App::config('anthropic_base_url', '')) ?: null,
             requestOptions: ['transporter' => new GuzzleClient(['timeout' => 150.0]), 'maxRetries' => 1],
         );
         try {
@@ -230,6 +266,22 @@ final class ReceiptAiService
         }
         $unknown = array_values(array_filter(array_unique(array_column($rows, 'account')), fn ($n) => !isset($known[(int) $n])));
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($json['date'] ?? '')) ? (string) $json['date'] : '';
+        $docType = in_array($json['document_type'] ?? '', ['receipt', 'supplier_invoice', 'sales_invoice', 'other'], true) ? $json['document_type'] : 'receipt';
+        $inv = (array) ($json['invoice'] ?? []);
+        $ymd = fn ($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $v) ? (string) $v : '';
+        $invoice = $docType === 'supplier_invoice' ? [
+            'supplier' => mb_substr(trim((string) ($json['supplier'] ?? '')), 0, 191),
+            'number' => mb_substr(trim((string) ($inv['invoice_number'] ?? '')), 0, 64),
+            'invoice_date' => $ymd($inv['invoice_date'] ?? '') ?: $date,
+            'due_date' => $ymd($inv['due_date'] ?? ''),
+            'total' => (float) ($inv['total'] ?? 0) > 0 ? number_format((float) $inv['total'], 2, ',', '') : '',
+            'vat' => (float) ($inv['vat'] ?? 0) > 0 ? number_format((float) $inv['vat'], 2, ',', '') : '',
+            'currency' => strtoupper(mb_substr(trim((string) ($inv['currency'] ?? '')), 0, 3)) ?: 'SEK',
+            'ocr' => mb_substr(preg_replace('/\s+/', '', (string) ($inv['ocr'] ?? '')), 0, 64),
+            'bankgiro' => mb_substr(trim((string) ($inv['bankgiro'] ?? '')), 0, 20),
+            'plusgiro' => mb_substr(trim((string) ($inv['plusgiro'] ?? '')), 0, 20),
+            'orgnr' => mb_substr(trim((string) ($inv['supplier_orgnr'] ?? '')), 0, 20),
+        ] : null;
 
         return [
             'voucher' => [
@@ -241,6 +293,8 @@ final class ReceiptAiService
                 'participants' => mb_substr(trim((string) ($json['participants'] ?? '')), 0, 2000),
                 'purpose' => mb_substr(trim((string) ($json['purpose'] ?? '')), 0, 500),
                 'unknown_accounts' => $unknown,
+                'document_type' => $docType,
+                'invoice' => $invoice,
             ],
             'model' => (string) $msg->model,
             'usage' => ['input_tokens' => $msg->usage->inputTokens ?? null, 'output_tokens' => $msg->usage->outputTokens ?? null],

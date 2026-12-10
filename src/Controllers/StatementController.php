@@ -117,6 +117,10 @@ final class StatementController extends Controller
         if ($paid = StatementService::autoPayInvoices(Tenant::id(), $iid)) {
             $this->flash('stmt.inv_auto', ['count' => $paid]);
         }
+        // Withdrawals that surely pay a supplier invoice: the bill is marked paid (payment in series E).
+        if ($paidOut = StatementService::autoPaySupplierInvoices(Tenant::id(), $iid)) {
+            $this->flash('stmt.sinv_auto', ['count' => $paidOut]);
+        }
         // Suggest counter accounts straight away for the lines no rule or earlier booking covered.
         if (ReceiptAiService::enabled()) {
             try {

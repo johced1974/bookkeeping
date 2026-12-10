@@ -275,9 +275,74 @@
   }
   function suggestSeries() {
     if (!seriesSel || seriesTouched || ro) return;
-    const code = classifySeries(rows());
+    let code = classifySeries(rows());
+    if (sinvOn && code === 'A') code = 'D'; // a supplier invoice still being filled in
     if (seriesSel.value !== code && [...seriesSel.options].some((o) => o.value === code)) seriesSel.value = code;
   }
+
+  // ---------- Kvitto (already paid) or leverantörsfaktura (to be paid) ----------
+  // A supplier invoice is booked on 2440 in series D and lands in the Leverantörsfakturor list;
+  // a receipt is booked against the bank/card (1930). Switching rebooks the payment row.
+  const docBox = $('[data-doctype]', root), sinvBox = $('[data-sinv]', root);
+  var sinvOn = !!(state.sinv && state.sinv.enabled); // var: suggestSeries() may run before this line
+  const isPayAcc = (n) => (n >= 1900 && n <= 1999) || (n >= 2890 && n <= 2899) || n === 2018;
+  const sField = (k) => $(`[data-s=${k}]`, root);
+  function sinvData() {
+    const o = { enabled: sinvOn };
+    $$('[data-s]', root).forEach((el) => { o[el.dataset.s] = el.value.trim(); });
+    return o;
+  }
+  function rebook(toInvoice) {
+    let n = 0;
+    $$('tr.row', tbody).forEach((tr) => {
+      const accIn = $('[data-k=account]', tr), a = parseInt(accIn.value, 10);
+      if (!$('[data-k=credit]', tr).value.trim() || $('[data-k=debit]', tr).value.trim()) return;
+      if (toInvoice ? isPayAcc(a) : (a >= 2440 && a <= 2449)) { accIn.value = toInvoice ? '2440' : '1930'; showName(tr); n++; }
+    });
+    return n;
+  }
+  function prefillSinv() {
+    if (!sinvBox) return;
+    if (!sField('invoice_date').value) sField('invoice_date').value = $('[data-f=date]', root).value;
+    if (!sField('total').value) {
+      let t = 0;
+      rows().forEach((r) => { const a = parseInt(r.account, 10); if (a >= 2440 && a <= 2449) t += (Money.parse(r.credit) || 0) - (Money.parse(r.debit) || 0); });
+      if (t > 0) sField('total').value = Money.format(t);
+    }
+  }
+  function fillSinv(inv) {
+    if (!inv || !sinvBox) return;
+    Object.entries(inv).forEach(([k, v]) => { const el = sField(k); if (el && v) el.value = v; });
+  }
+  function setDoc(type, opts = {}) {
+    const on = type === 'supplier_invoice';
+    if (docBox) {
+      docBox.hidden = false;
+      $$('[data-doc]', docBox).forEach((b) => { b.classList.toggle('on', b.dataset.doc === type); b.setAttribute('aria-checked', String(b.dataset.doc === type)); });
+    }
+    if (sinvBox) sinvBox.hidden = !on;
+    const was = sinvOn;
+    sinvOn = on;
+    const moved = opts.rebook && was !== on ? rebook(on) : 0;
+    if (on) prefillSinv();
+    // The series follows the document (D for an unpaid bill), except on posted vouchers.
+    if (seriesSel && !seriesSel.disabled && !ro) {
+      let code = classifySeries(rows());
+      if (on && code === 'A') code = 'D';
+      if ([...seriesSel.options].some((o) => o.value === code)) seriesSel.value = code;
+    }
+    totals();
+    return moved;
+  }
+  if (docBox && !ro) {
+    $$('[data-doc]', docBox).forEach((b) => b.addEventListener('click', () => {
+      if (b.disabled || (b.dataset.doc === 'supplier_invoice') === sinvOn) return;
+      const moved = setDoc(b.dataset.doc, { rebook: true });
+      if (moved) showAiNote('done', esc(sinvOn ? L.sinv_rebooked_2440 : L.sinv_rebooked_1930));
+      changed();
+    }));
+  }
+  $$('[data-s]', root).forEach((el) => el.addEventListener('input', changed));
 
   function payload() {
     return {
@@ -289,6 +354,7 @@
       participants: $('[data-f=participants]', root)?.value || '',
       purpose: $('[data-f=purpose]', root)?.value || '',
       rows: rows().filter((r) => r.account || r.description || r.debit || r.credit),
+      sinv: sinvData(),
     };
   }
 
@@ -321,7 +387,7 @@
     if (inFlight) { queued = true; return inFlight; }
     const p = payload();
     if (!state.id && !hasContent(p)) return;
-    const sig = JSON.stringify([p.date, p.series, p.description, p.rows]);
+    const sig = JSON.stringify([p.date, p.series, p.description, p.rows, p.sinv]);
     if (sig === lastSent && !dirty) return;
     setIndicator('saving', L.saving);
     dirty = false;
@@ -538,7 +604,7 @@
     if (hasRep() && (!$('[data-f=participants]', root).value.trim() || !$('[data-f=purpose]', root).value.trim())) {
       repBox.hidden = false;
       if (!confirm(L.rep_missing)) { $(!$('[data-f=participants]', root).value.trim() ? '[data-f=participants]' : '[data-f=purpose]', root).focus(); return; }
-    } else if (!confirm(L.post_confirm)) return;
+    } else if (!confirm(sinvOn && state.cash_method ? L.sinv_post_cash_confirm : L.post_confirm)) return;
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
@@ -633,6 +699,7 @@
         if (!res.ok) throw new Error(j.error || L.upload_failed);
         const item = attItem(j);
         temp.replaceWith(item);
+        if (docBox) docBox.hidden = false;
         // Same file already attached to another voucher: ask before going on.
         if (j.duplicates && j.duplicates.length) {
           const goOn = await askDuplicate(j.duplicates, L.dup_file);
@@ -666,7 +733,13 @@
       ensureTrailingRow();
       totals();
     }
+    // What kind of document the AI saw: an unpaid supplier invoice goes to 2440 / series D and into the list.
+    if (s.document_type === 'supplier_invoice') { setDoc('supplier_invoice'); fillSinv(s.invoice); prefillSinv(); }
+    else if (s.document_type === 'receipt' && sinvOn) setDoc('receipt');
+    else if (s.document_type && docBox) docBox.hidden = false;
     let html = '<strong>✨ ' + esc(title) + '</strong><div>' + esc(L.ai_check) + '</div>';
+    if (s.document_type === 'supplier_invoice') html += '<div class="doc-kind">📥 ' + esc(L.sinv_doc_supplier_ai) + '</div>';
+    else if (s.document_type === 'receipt') html += '<div class="doc-kind">🧾 ' + esc(L.sinv_doc_receipt_ai) + '</div>';
     if (s.unknown_accounts && s.unknown_accounts.length) html += '<div class="warn">' + esc(L.ai_unknown_accounts) + ' ' + esc(s.unknown_accounts.join(', ')) + '</div>';
     if (s.notes) html += '<div class="notes">' + esc(s.notes) + '</div>';
     if (s.duplicates && s.duplicates.length) html += '<div class="dup-inline"><strong>⚠ ' + esc(L.dup_amount) + '</strong>' + dupList(s.duplicates) + '</div>';
@@ -708,7 +781,7 @@
     try {
       if (inFlight) await inFlight;
       const p = payload();
-      const s = await api('/api/ai/instruct', { _csrf: BK.csrf, voucher_id: state.id || 0, date: p.date, description: p.description, participants: p.participants, purpose: p.purpose, rows: p.rows, instruction: text });
+      const s = await api('/api/ai/instruct', { _csrf: BK.csrf, voucher_id: state.id || 0, date: p.date, description: p.description, participants: p.participants, purpose: p.purpose, rows: p.rows, supplier_invoice: sinvOn, instruction: text });
       applySuggestion(s, L.ai_revised);
       input.value = '';
     } catch (err) {
@@ -795,7 +868,8 @@
   (state.rows.length ? state.rows : []).forEach((r) => addRow(r));
   ensureTrailingRow();
   totals();
-  lastSent = JSON.stringify([state.date, state.series, state.description, payload().rows]);
+  lastSent = JSON.stringify([state.date, state.series, state.description, payload().rows, payload().sinv]);
+  if (sinvOn && !state.id && !ro) setDoc('supplier_invoice');
   if (!state.id && !ro) $('[data-f=description]', root).focus();
 })();
 
