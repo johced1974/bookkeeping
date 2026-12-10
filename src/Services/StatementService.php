@@ -1,0 +1,496 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\App;
+use App\Core\Audit;
+use App\Core\Auth;
+use App\Core\Db;
+use App\Core\HttpException;
+use App\Core\Money;
+use App\Core\ValidationException;
+
+/**
+ * Kontoutdrag: bank and Skattekonto statement lines → verifikat.
+ *
+ * ingest() is the single entry point for lines, whatever their origin (uploaded file today, the bank API feed later):
+ * each line is stored once per company + account (fingerprint), already booked lines are matched to their verifikat,
+ * and the rest get a proposed counter account (rules for Skattekonto texts, open customer invoices, earlier bookings).
+ * book() then creates one verifikat per line (draft or posted), which is what updates the account balances.
+ */
+final class StatementService
+{
+    public const TAX_ACCOUNT = 1630;
+    public const MATCH_DAYS = 4;
+    private const FILE_TYPES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+        'text/csv' => 'csv', 'text/plain' => 'txt', 'text/html' => 'html', 'text/xml' => 'xml', 'application/xml' => 'xml',
+        'application/zip' => 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx', 'application/octet-stream' => 'bin'];
+    public const MAX_BYTES = 20 * 1024 * 1024;
+
+    /** Bank account used by invoicing (default 1930), or 1630 for Skattekonto. */
+    public static function defaultAccount(int $tenantId, string $kind): int
+    {
+        if ($kind === 'tax') {
+            return self::TAX_ACCOUNT;
+        }
+        $acc = (int) (Db::value('SELECT bank_account FROM bookkeeping_invoice_settings WHERE tenant_id = ?', [$tenantId]) ?: 0);
+        return $acc ?: 1930;
+    }
+
+    /** Read an uploaded file: parser first, then AI for PDFs, photos and files the parser does not know. */
+    public static function read(int $tenantId, string $raw, string $filename, string $mime): array
+    {
+        try {
+            return StatementParser::parse($raw, $filename);
+        } catch (ValidationException $e) {
+            if (!ReceiptAiService::enabled()) {
+                throw new ValidationException(str_starts_with($mime, 'image/') || $mime === 'application/pdf' ? 'stmt.needs_ai' : 'stmt.unreadable');
+            }
+            return StatementAiService::extract($tenantId, $raw, $mime, $filename);
+        }
+    }
+
+    /**
+     * Store lines. $parsed is StatementParser's shape; $meta: kind, account, source, original_name, mime, raw (file bytes, optional).
+     * Returns the import id.
+     */
+    public static function ingest(int $tenantId, array $parsed, array $meta): int
+    {
+        $kind = ($meta['kind'] ?? 'bank') === 'tax' ? 'tax' : 'bank';
+        $account = (int) ($meta['account'] ?? self::defaultAccount($tenantId, $kind));
+        if (!isset(AccountService::map($tenantId)[$account])) {
+            throw new ValidationException('error.unknown_account', ['account' => $account, 'row' => '-']);
+        }
+        $lines = (array) ($parsed['lines'] ?? []);
+        if (!$lines) {
+            throw new ValidationException('stmt.no_lines');
+        }
+        $stored = null;
+        if (isset($meta['raw']) && $meta['raw'] !== '') {
+            $stored = self::storeFile($tenantId, (string) $meta['raw'], (string) ($meta['mime'] ?? ''));
+        }
+        $dates = array_column($lines, 'date');
+        return Db::transaction(function () use ($tenantId, $parsed, $meta, $kind, $account, $lines, $stored, $dates) {
+            $importId = Db::insert('bookkeeping_statement_imports', [
+                'tenant_id' => $tenantId, 'kind' => $kind, 'account_number' => $account,
+                'source' => mb_substr((string) ($meta['source'] ?? 'file'), 0, 20), 'format' => mb_substr((string) ($parsed['format'] ?? ''), 0, 20),
+                'original_name' => mb_substr(basename(str_replace('\\', '/', (string) ($meta['original_name'] ?? ''))), 0, 255),
+                'mime_type' => mb_substr((string) ($meta['mime'] ?? ''), 0, 100),
+                'sha256' => $stored['sha256'] ?? null, 'storage_path' => $stored['path'] ?? null,
+                'account_ref' => mb_substr((string) ($parsed['account_ref'] ?? ''), 0, 64),
+                'period_from' => min($dates), 'period_to' => max($dates),
+                'opening_balance_ore' => $parsed['opening'] ?? null, 'closing_balance_ore' => $parsed['closing'] ?? null,
+                'notes' => ($parsed['notes'] ?? '') !== '' ? $parsed['notes'] : null,
+                'created_by' => Auth::id(),
+            ]);
+            $seen = [];
+            $new = $dup = 0;
+            foreach ($lines as $l) {
+                $fp = self::fingerprint($l, $seen);
+                if (Db::value('SELECT 1 FROM bookkeeping_statement_lines WHERE tenant_id = ? AND account_number = ? AND fingerprint = ?', [$tenantId, $account, $fp])) {
+                    $dup++;
+                    continue;
+                }
+                Db::insert('bookkeeping_statement_lines', [
+                    'tenant_id' => $tenantId, 'import_id' => $importId, 'account_number' => $account,
+                    'booking_date' => $l['date'], 'value_date' => $l['value_date'] ?? null,
+                    'amount_ore' => (int) $l['amount'], 'balance_ore' => $l['balance'] ?? null,
+                    'text' => mb_substr(trim((string) ($l['text'] ?? '')), 0, 255),
+                    'counterparty' => mb_substr(trim((string) ($l['counterparty'] ?? '')), 0, 191),
+                    'reference' => mb_substr(trim((string) ($l['reference'] ?? '')), 0, 100),
+                    'fingerprint' => $fp,
+                ]);
+                $new++;
+            }
+            Db::update('bookkeeping_statement_imports', ['line_count' => $new, 'duplicate_count' => $dup], ['id' => $importId]);
+            Audit::log($tenantId, 'statement', $importId, 'imported', null, ['kind' => $kind, 'account' => $account, 'lines' => $new, 'duplicates' => $dup, 'file' => $meta['original_name'] ?? '']);
+            self::refresh($tenantId, $importId);
+            return $importId;
+        });
+    }
+
+    /**
+     * Same line in two overlapping files → same fingerprint. The bank's own reference wins; otherwise date, amount, text,
+     * balance and the number of identical lines before it in the file (two equal coffees on one day are two lines).
+     */
+    private static function fingerprint(array $l, array &$seen): string
+    {
+        if (($l['ref'] ?? '') !== '') {
+            return sha1('ref|' . $l['ref']);
+        }
+        $base = $l['date'] . '|' . (int) $l['amount'] . '|' . mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) ($l['text'] ?? ''))));
+        if (($l['balance'] ?? null) !== null) {
+            $base .= '|b' . (int) $l['balance'];
+        }
+        $n = $seen[$base] = ($seen[$base] ?? 0) + 1;
+        return sha1($base . '|' . $n);
+    }
+
+    private static function storeFile(int $tenantId, string $raw, string $mime): array
+    {
+        if (strlen($raw) > self::MAX_BYTES) {
+            throw new ValidationException('error.attachment_size');
+        }
+        $sha = hash('sha256', $raw);
+        $rel = $tenantId . '/' . $sha . '.' . (self::FILE_TYPES[$mime] ?? 'bin');
+        $abs = self::dir() . '/' . $rel;
+        if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0750, true) && !is_dir(dirname($abs))) {
+            throw new \RuntimeException('Cannot create statement directory');
+        }
+        if (!is_file($abs)) {
+            file_put_contents($abs, $raw);
+        }
+        return ['sha256' => $sha, 'path' => $rel];
+    }
+
+    public static function dir(): string
+    {
+        return rtrim((string) App::config('storage_path', App::root() . '/storage'), '/') . '/statements';
+    }
+
+    // ------------------------------------------------------------------ matching and proposals
+
+    /**
+     * Bring the lines of an import up to date: a deleted draft frees its line again, open lines are matched to
+     * existing verifikat on the account, and lines without a proposal get one.
+     */
+    public static function refresh(int $tenantId, int $importId): void
+    {
+        Db::run(
+            "UPDATE bookkeeping_statement_lines l LEFT JOIN bookkeeping_vouchers v ON v.id = l.voucher_id
+             SET l.status = 'new', l.voucher_id = NULL WHERE l.tenant_id = ? AND l.import_id = ? AND l.status IN ('booked','matched') AND v.id IS NULL",
+            [$tenantId, $importId]
+        );
+        $import = self::findImport($tenantId, $importId);
+        $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+        $accounts = AccountService::map($tenantId);
+        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id", [$tenantId, $importId]) as $l) {
+            if ($vid = self::findMatch($tenantId, $l)) {
+                Db::update('bookkeeping_statement_lines', ['status' => 'matched', 'voucher_id' => $vid], ['id' => $l['id']]);
+                continue;
+            }
+            if ($l['proposal_json'] === null) {
+                $p = self::propose($tenantId, $tenant, $import['kind'], $l, $accounts);
+                Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode($p, JSON_UNESCAPED_UNICODE), 'invoice_id' => $p['invoice_id'] ?? null], ['id' => $l['id']]);
+            }
+        }
+    }
+
+    /** A verifikat with the same amount on the same account within a few days that no other line is linked to. */
+    private static function findMatch(int $tenantId, array $l): ?int
+    {
+        $v = Db::one(
+            'SELECT v.id, ABS(DATEDIFF(v.voucher_date, ?)) AS dist FROM bookkeeping_vouchers v
+             JOIN bookkeeping_voucher_rows r ON r.voucher_id = v.id AND r.account_number = ?
+             WHERE v.tenant_id = ? AND v.voucher_date BETWEEN DATE_SUB(?, INTERVAL ' . self::MATCH_DAYS . ' DAY) AND DATE_ADD(?, INTERVAL ' . self::MATCH_DAYS . ' DAY)
+               AND NOT EXISTS (SELECT 1 FROM bookkeeping_statement_lines x WHERE x.voucher_id = v.id AND x.account_number = ? AND x.id <> ?)
+             GROUP BY v.id HAVING SUM(r.debit_ore) - SUM(r.credit_ore) = ?
+             ORDER BY dist, v.id LIMIT 1',
+            [$l['booking_date'], $l['account_number'], $tenantId, $l['booking_date'], $l['booking_date'], $l['account_number'], $l['id'], (int) $l['amount_ore']]
+        );
+        return $v ? (int) $v['id'] : null;
+    }
+
+    /** Skattekonto texts → counter account. */
+    public static function taxRule(string $text, string $legalForm, int $amount): ?array
+    {
+        $t = mb_strtolower($text);
+        $rules = [
+            ['/inbetalning|insättning/u', 1930, 'Inbetalning till skattekonto'],
+            ['/utbetalning|återbetalning|utbetalt/u', 1930, 'Utbetalning från skattekonto'],
+            ['/kostnadsränta/u', 8423, 'Kostnadsränta skattekonto'],
+            ['/intäktsränta/u', 8314, 'Intäktsränta skattekonto'],
+            ['/förseningsavgift|skattetillägg|kontrollavgift/u', 6992, 'Avgift Skatteverket'],
+            ['/arbetsgivaravgift/u', 2731, 'Arbetsgivaravgifter'],
+            ['/avdragen skatt/u', 2710, 'Avdragen skatt'],
+            ['/\bmoms\b|mervärdesskatt/u', 2650, 'Moms'],
+            ['/slutlig skatt|slutskatt|kvarskatt|överskjutande skatt/u', $legalForm === 'AB' ? 2512 : 2013, 'Slutlig skatt'],
+            ['/preliminärskatt|f-skatt|särskild inkomstskatt|debiterad prel/u', $legalForm === 'AB' ? 2518 : 2013, 'Preliminärskatt'],
+        ];
+        foreach ($rules as [$re, $acc, $label]) {
+            if (preg_match($re, $t)) {
+                return ['account' => $acc, 'text' => 'Skattekonto: ' . ($text !== '' ? $text : $label), 'reason' => 'rule'];
+            }
+        }
+        return null;
+    }
+
+    /** Words that identify a counterparty in a bank text ("KORTKÖP 260112 ICA MAXI" → "ica maxi"). */
+    public static function key(string $text): string
+    {
+        $t = mb_strtolower($text);
+        $t = preg_replace('/\b(kortköp|köp|kort|betalning|bg|pg|bankgiro|plusgiro|autogiro|swish|överföring|insättning|uttag|lön|ref|reservation|res|e-faktura)\b/u', ' ', $t);
+        $t = preg_replace('/[^a-zåäöéü ]+/u', ' ', (string) $t);
+        $words = array_values(array_filter(explode(' ', (string) $t), fn ($w) => mb_strlen($w) >= 2));
+        return implode(' ', array_slice($words, 0, 2));
+    }
+
+    private static function propose(int $tenantId, array $tenant, string $kind, array $l, array $accounts): array
+    {
+        $amount = (int) $l['amount_ore'];
+        $text = trim($l['text'] . ($l['counterparty'] !== '' && stripos($l['text'], $l['counterparty']) === false ? ' ' . $l['counterparty'] : ''));
+        $ok = fn (?array $p) => $p && isset($accounts[(int) $p['account']]) && (int) $p['account'] !== (int) $l['account_number'] ? $p : null;
+
+        if ($kind === 'tax') {
+            if ($p = $ok(self::taxRule($l['text'], (string) $tenant['legal_form'], $amount))) {
+                return $p;
+            }
+        } else {
+            if ($amount > 0 && ($inv = self::matchInvoice($tenantId, $l))) {
+                return ['account' => 1510, 'text' => 'Inbetalning faktura ' . $inv['number'] . ' ' . $inv['customer_name'], 'reason' => 'invoice', 'invoice_id' => (int) $inv['id']];
+            }
+            if (preg_match('/skatteverket|skattekonto|\bskv\b/iu', $text) && ($p = $ok(['account' => self::TAX_ACCOUNT, 'text' => 'Skattekonto', 'reason' => 'rule']))) {
+                return $p;
+            }
+        }
+        if ($p = $ok(self::fromHistory($tenantId, $l, $text))) {
+            return $p;
+        }
+        if ($kind === 'bank') {
+            $lt = mb_strtolower($text);
+            if (preg_match('/ränta/u', $lt) && ($p = $ok(['account' => $amount > 0 ? 8310 : 8410, 'text' => $text, 'reason' => 'rule']))) {
+                return $p;
+            }
+            if ($amount < 0 && preg_match('/avgift|pris för|prisavi|bankkostnad|årsavgift|månadsavgift|paketpris|kontoavgift|kortavgift/u', $lt) && ($p = $ok(['account' => 6570, 'text' => $text, 'reason' => 'rule']))) {
+                return $p;
+            }
+        }
+        return ['account' => null, 'text' => $text, 'reason' => 'none'];
+    }
+
+    /** The counter account used last time for the same counterparty: booked statement lines first, then verifikat texts. */
+    private static function fromHistory(int $tenantId, array $l, string $text): ?array
+    {
+        $key = self::key($text);
+        if ($key === '') {
+            return null;
+        }
+        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $key) . '%';
+        $v = Db::one(
+            "SELECT v.id, v.description FROM bookkeeping_statement_lines x JOIN bookkeeping_vouchers v ON v.id = x.voucher_id
+             WHERE x.tenant_id = ? AND x.account_number = ? AND x.status = 'booked' AND x.id <> ? AND LOWER(CONCAT(x.text, ' ', x.counterparty)) LIKE ?
+             ORDER BY v.voucher_date DESC, v.id DESC LIMIT 1",
+            [$tenantId, $l['account_number'], $l['id'], $like]
+        ) ?? Db::one(
+            "SELECT v.id, v.description FROM bookkeeping_vouchers v
+             WHERE v.tenant_id = ? AND v.status = 'posted' AND LOWER(v.description) LIKE ?
+               AND EXISTS (SELECT 1 FROM bookkeeping_voucher_rows r WHERE r.voucher_id = v.id AND r.account_number = ?)
+             ORDER BY v.voucher_date DESC, v.id DESC LIMIT 1",
+            [$tenantId, $like, $l['account_number']]
+        );
+        if (!$v) {
+            return null;
+        }
+        // The biggest row that is not the statement account and not VAT.
+        $acc = Db::value(
+            'SELECT account_number FROM bookkeeping_voucher_rows WHERE voucher_id = ? AND account_number IS NOT NULL AND account_number <> ?
+             AND NOT (account_number BETWEEN 2600 AND 2699) ORDER BY (debit_ore + credit_ore) DESC LIMIT 1',
+            [$v['id'], $l['account_number']]
+        );
+        return $acc ? ['account' => (int) $acc, 'text' => $text, 'reason' => 'history', 'from_voucher' => (int) $v['id']] : null;
+    }
+
+    /** An open customer invoice paid by this line: same remaining amount, and its OCR or number in the text if several fit. */
+    private static function matchInvoice(int $tenantId, array $l): ?array
+    {
+        try {
+            $cands = Db::all("SELECT id, number, ocr, customer_name, total_ore - paid_ore AS remaining FROM bookkeeping_invoices
+                              WHERE tenant_id = ? AND status = 'issued' AND kind = 'invoice' AND total_ore - paid_ore = ?", [$tenantId, (int) $l['amount_ore']]);
+        } catch (\PDOException) {
+            return null;
+        }
+        $hay = ' ' . preg_replace('/\D+/', ' ', $l['text'] . ' ' . $l['reference']) . ' ';
+        foreach ($cands as $c) {
+            if (($c['ocr'] !== '' && str_contains($hay, ' ' . $c['ocr'] . ' ')) || ($c['number'] !== null && str_contains($hay, ' ' . $c['number'] . ' '))) {
+                return $c;
+            }
+        }
+        return count($cands) === 1 ? $cands[0] : null;
+    }
+
+    // ------------------------------------------------------------------ booking
+
+    /**
+     * Verifikat rows for a line: the statement account gets the amount, the counter account the opposite side,
+     * split into net + VAT when the counter account has a VAT rate (bank lines in a VAT-registered company).
+     */
+    public static function rowsFor(int $tenantId, array $l, ?int $counter, string $kind): array
+    {
+        $amount = (int) $l['amount_ore'];
+        $abs = abs($amount);
+        $side = fn (int $ore, bool $debit) => ['debit' => $debit ? Money::toDecimal($ore) : '', 'credit' => $debit ? '' : Money::toDecimal($ore)];
+        $rows = [['account' => (string) $l['account_number'], 'description' => ''] + $side($abs, $amount > 0)];
+        $vat = 0;
+        $vatAcc = null;
+        if ($counter && $kind === 'bank') {
+            $acc = AccountService::map($tenantId)[$counter] ?? null;
+            $registered = (int) Db::value('SELECT vat_registered FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
+            $rate = $acc && $acc['vat_rate'] !== null ? (int) $acc['vat_rate'] : 0;
+            if ($registered && $rate > 0) {
+                $vat = (int) round($abs * $rate / (100 + $rate));
+                $vatAcc = AccountService::vatAccountFor($counter, $rate);
+            }
+        }
+        $rows[] = ['account' => $counter ? (string) $counter : '', 'description' => ''] + $side($abs - $vat, $amount < 0);
+        if ($vat) {
+            $rows[] = ['account' => (string) $vatAcc, 'description' => ''] + $side($vat, $amount < 0);
+        }
+        return $rows;
+    }
+
+    /**
+     * Create verifikat for lines. $choices: [lineId => ['account' => '6570', 'text' => '...']] (from the review table).
+     * $post: book directly (complete lines) instead of drafts. Returns ['created' => n, 'posted' => n, 'errors' => [msg...]].
+     */
+    public static function book(int $tenantId, array $lineIds, array $choices, bool $post, string $series = 'A'): array
+    {
+        $res = ['created' => 0, 'posted' => 0, 'errors' => []];
+        foreach (array_unique(array_map('intval', $lineIds)) as $id) {
+            $l = Db::one('SELECT l.*, i.kind FROM bookkeeping_statement_lines l JOIN bookkeeping_statement_imports i ON i.id = l.import_id WHERE l.tenant_id = ? AND l.id = ?', [$tenantId, $id]);
+            if (!$l || $l['status'] !== 'new') {
+                continue;
+            }
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            $c = $choices[$id] ?? [];
+            $accIn = trim((string) ($c['account'] ?? ($p['account'] ?? '')));
+            $counter = ctype_digit($accIn) ? (int) $accIn : null;
+            $text = trim((string) ($c['text'] ?? '')) ?: (string) ($p['text'] ?? $l['text']);
+            try {
+                // A customer payment goes through invoicing, so the invoice is marked paid as well.
+                if ($l['invoice_id'] && $counter === 1510 && ($p['reason'] ?? '') === 'invoice') {
+                    $pid = InvoiceService::registerPayment($tenantId, (int) $l['invoice_id'], $l['booking_date'], (int) $l['amount_ore'], (int) $l['account_number'], 'Kontoutdrag');
+                    $vid = (int) Db::value('SELECT voucher_id FROM bookkeeping_invoice_payments WHERE id = ?', [$pid]);
+                    $res['posted']++;
+                } else {
+                    $input = ['date' => $l['booking_date'], 'series' => $series, 'description' => mb_substr($text !== '' ? $text : 'Kontoutdrag', 0, 255),
+                              'rows' => self::rowsFor($tenantId, $l, $counter, $l['kind'])];
+                    if ($post && $counter) {
+                        $vid = VoucherService::createPosted($tenantId, $input, 'statement');
+                        $res['posted']++;
+                    } else {
+                        $vid = VoucherService::createDraft($tenantId, $input, true);
+                        Db::update('bookkeeping_vouchers', ['source' => 'statement'], ['id' => $vid]);
+                    }
+                }
+                Db::update('bookkeeping_statement_lines', ['status' => 'booked', 'voucher_id' => $vid], ['id' => $id]);
+                $res['created']++;
+            } catch (ValidationException $e) {
+                $res['errors'][] = $l['booking_date'] . ' ' . money((int) $l['amount_ore']) . ': ' . \App\Core\I18n::get($e->messageKey, $e->params);
+            }
+        }
+        if ($res['created']) {
+            Audit::log($tenantId, 'statement', null, 'booked', null, ['lines' => $res['created'], 'posted' => $res['posted']]);
+        }
+        return $res;
+    }
+
+    public static function setStatus(int $tenantId, array $lineIds, string $status): int
+    {
+        $n = 0;
+        foreach (array_unique(array_map('intval', $lineIds)) as $id) {
+            if ($status === 'ignored') {
+                $n += Db::run("UPDATE bookkeeping_statement_lines SET status = 'ignored' WHERE tenant_id = ? AND id = ? AND status = 'new'", [$tenantId, $id])->rowCount();
+            } else {
+                // Back to open: ignored lines, and matches the user says are wrong (the verifikat itself is untouched).
+                $n += Db::run("UPDATE bookkeeping_statement_lines SET status = 'new', voucher_id = NULL WHERE tenant_id = ? AND id = ? AND status IN ('ignored','matched')", [$tenantId, $id])->rowCount();
+            }
+        }
+        return $n;
+    }
+
+    /** Store AI account proposals for open lines without one. Returns how many got a proposal. */
+    public static function aiPropose(int $tenantId, int $importId): int
+    {
+        $import = self::findImport($tenantId, $importId);
+        $lines = [];
+        foreach (Db::all("SELECT * FROM bookkeeping_statement_lines WHERE tenant_id = ? AND import_id = ? AND status = 'new' ORDER BY booking_date, id LIMIT 200", [$tenantId, $importId]) as $l) {
+            $p = json_decode((string) $l['proposal_json'], true) ?: [];
+            if (empty($p['account'])) {
+                $lines[(int) $l['id']] = $l;
+            }
+        }
+        $out = StatementAiService::suggestAccounts($tenantId, $import['kind'], (int) $import['account_number'], $lines);
+        foreach ($out as $id => $s) {
+            Db::update('bookkeeping_statement_lines', ['proposal_json' => json_encode(['account' => $s['account'], 'text' => $s['text'] ?: $lines[$id]['text'], 'reason' => 'ai', 'note' => $s['note']], JSON_UNESCAPED_UNICODE)], ['id' => $id]);
+        }
+        return count($out);
+    }
+
+    // ------------------------------------------------------------------ reading
+
+    public static function findImport(int $tenantId, int $id): array
+    {
+        $i = Db::one('SELECT * FROM bookkeeping_statement_imports WHERE tenant_id = ? AND id = ?', [$tenantId, $id]);
+        if (!$i) {
+            throw new HttpException(404);
+        }
+        return $i;
+    }
+
+    public static function imports(int $tenantId): array
+    {
+        return Db::all(
+            "SELECT i.*, COUNT(l.id) AS lines_now, SUM(l.status = 'new') AS open_lines, SUM(l.status IN ('booked','matched')) AS done_lines
+             FROM bookkeeping_statement_imports i LEFT JOIN bookkeeping_statement_lines l ON l.import_id = i.id
+             WHERE i.tenant_id = ? GROUP BY i.id ORDER BY i.created_at DESC, i.id DESC",
+            [$tenantId]
+        );
+    }
+
+    public static function lines(int $tenantId, int $importId): array
+    {
+        return Db::all(
+            'SELECT l.*, v.series, v.number, v.status AS voucher_status, v.description AS voucher_description
+             FROM bookkeeping_statement_lines l LEFT JOIN bookkeeping_vouchers v ON v.id = l.voucher_id
+             WHERE l.tenant_id = ? AND l.import_id = ? ORDER BY l.booking_date, l.id',
+            [$tenantId, $importId]
+        );
+    }
+
+    /**
+     * Statement balance vs the books: account balance (IB + all verifikat incl. drafts from this file) at the last date,
+     * and the opening balance vs IB when the file starts on the first day of a fiscal year.
+     */
+    public static function balanceCheck(int $tenantId, array $import): array
+    {
+        $out = ['closing' => null, 'opening' => null];
+        $acc = (int) $import['account_number'];
+        if ($import['period_to'] && ($year = FiscalYearService::forDate($tenantId, $import['period_to']))) {
+            $ib = FiscalYearService::openingBalances($tenantId, (int) $year['id'])[$acc] ?? 0;
+            $sum = (int) Db::value(
+                "SELECT COALESCE(SUM(r.debit_ore - r.credit_ore), 0) FROM bookkeeping_voucher_rows r JOIN bookkeeping_vouchers v ON v.id = r.voucher_id
+                 WHERE v.tenant_id = ? AND v.fiscal_year_id = ? AND r.account_number = ? AND v.voucher_date <= ? AND v.status = 'posted'",
+                [$tenantId, $year['id'], $acc, $import['period_to']]
+            );
+            if ($import['closing_balance_ore'] !== null) {
+                $out['closing'] = ['date' => $import['period_to'], 'file' => (int) $import['closing_balance_ore'], 'books' => $ib + $sum, 'year_id' => (int) $year['id']];
+            }
+        }
+        if ($import['opening_balance_ore'] !== null && $import['period_from'] && ($year = FiscalYearService::forDate($tenantId, $import['period_from']))) {
+            $before = (int) Db::value(
+                "SELECT COALESCE(SUM(r.debit_ore - r.credit_ore), 0) FROM bookkeeping_voucher_rows r JOIN bookkeeping_vouchers v ON v.id = r.voucher_id
+                 WHERE v.tenant_id = ? AND v.fiscal_year_id = ? AND r.account_number = ? AND v.voucher_date < ? AND v.status = 'posted'",
+                [$tenantId, $year['id'], $acc, $import['period_from']]
+            );
+            $ib = FiscalYearService::openingBalances($tenantId, (int) $year['id'])[$acc] ?? 0;
+            $out['opening'] = ['date' => $import['period_from'], 'file' => (int) $import['opening_balance_ore'], 'books' => $ib + $before,
+                               'year_id' => (int) $year['id'], 'year_start' => $before === 0];
+        }
+        return $out;
+    }
+
+    /** Remove an import and its open lines. Not allowed once a line has been booked from it. */
+    public static function deleteImport(int $tenantId, int $id): void
+    {
+        $i = self::findImport($tenantId, $id);
+        if (Db::value("SELECT COUNT(*) FROM bookkeeping_statement_lines WHERE import_id = ? AND status = 'booked'", [$id])) {
+            throw new ValidationException('stmt.delete_booked');
+        }
+        Db::run('DELETE FROM bookkeeping_statement_imports WHERE id = ? AND tenant_id = ?', [$id, $tenantId]);
+        if ($i['storage_path'] && !Db::value('SELECT COUNT(*) FROM bookkeeping_statement_imports WHERE storage_path = ?', [$i['storage_path']])) {
+            @unlink(self::dir() . '/' . $i['storage_path']);
+        }
+        Audit::log($tenantId, 'statement', $id, 'deleted', ['file' => $i['original_name'], 'lines' => $i['line_count']], null);
+    }
+}

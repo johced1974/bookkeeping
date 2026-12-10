@@ -1,0 +1,52 @@
+-- Kontoutdrag: uploaded bank statements and Skattekonto statements (and, later, the bank API feed).
+-- Each line is stored once per company and account (fingerprint), so overlapping files never create duplicates.
+CREATE TABLE IF NOT EXISTS bookkeeping_statement_imports (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tenant_id INT UNSIGNED NOT NULL,
+  kind ENUM('bank','tax') NOT NULL DEFAULT 'bank',
+  account_number INT UNSIGNED NOT NULL,
+  source VARCHAR(20) NOT NULL DEFAULT 'file',
+  format VARCHAR(20) NOT NULL DEFAULT '',
+  original_name VARCHAR(255) NOT NULL DEFAULT '',
+  mime_type VARCHAR(100) NOT NULL DEFAULT '',
+  sha256 CHAR(64) NULL,
+  storage_path VARCHAR(255) NULL,
+  account_ref VARCHAR(64) NOT NULL DEFAULT '',
+  period_from DATE NULL,
+  period_to DATE NULL,
+  opening_balance_ore BIGINT NULL,
+  closing_balance_ore BIGINT NULL,
+  line_count INT UNSIGNED NOT NULL DEFAULT 0,
+  duplicate_count INT UNSIGNED NOT NULL DEFAULT 0,
+  notes TEXT NULL,
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_si_tenant (tenant_id, created_at),
+  CONSTRAINT fk_si_tenant FOREIGN KEY (tenant_id) REFERENCES bookkeeping_tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS bookkeeping_statement_lines (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tenant_id INT UNSIGNED NOT NULL,
+  import_id INT UNSIGNED NOT NULL,
+  account_number INT UNSIGNED NOT NULL,
+  booking_date DATE NOT NULL,
+  value_date DATE NULL,
+  amount_ore BIGINT NOT NULL,
+  balance_ore BIGINT NULL,
+  text VARCHAR(255) NOT NULL DEFAULT '',
+  counterparty VARCHAR(191) NOT NULL DEFAULT '',
+  reference VARCHAR(100) NOT NULL DEFAULT '',
+  fingerprint CHAR(40) NOT NULL,
+  status ENUM('new','matched','booked','ignored') NOT NULL DEFAULT 'new',
+  voucher_id INT UNSIGNED NULL,
+  invoice_id INT UNSIGNED NULL,
+  proposal_json TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_sl_fingerprint (tenant_id, account_number, fingerprint),
+  KEY ix_sl_import (import_id),
+  KEY ix_sl_status (tenant_id, status, booking_date),
+  KEY ix_sl_voucher (voucher_id),
+  CONSTRAINT fk_sl_tenant FOREIGN KEY (tenant_id) REFERENCES bookkeeping_tenants(id) ON DELETE CASCADE,
+  CONSTRAINT fk_sl_import FOREIGN KEY (import_id) REFERENCES bookkeeping_statement_imports(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_swedish_ci;

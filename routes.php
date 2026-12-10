@@ -105,6 +105,14 @@ $r->get('/reports/journal', [Rep::class, 'journal']);
 $r->get('/reports/income', [Rep::class, 'income']);
 $r->get('/reports/balance', [Rep::class, 'balance']);
 
+$r->get('/statements', [\App\Controllers\StatementController::class, 'index']);
+$r->post('/statements', [\App\Controllers\StatementController::class, 'upload']);
+$r->get('/statements/{id}', [\App\Controllers\StatementController::class, 'show']);
+$r->post('/statements/{id}/act', [\App\Controllers\StatementController::class, 'act']);
+$r->post('/statements/{id}/ai', [\App\Controllers\StatementController::class, 'ai']);
+$r->post('/statements/{id}/delete', [\App\Controllers\StatementController::class, 'delete']);
+$r->get('/statements/{id}/file', [\App\Controllers\StatementController::class, 'file']);
+
 $r->get('/sie', [Sie::class, 'index']);
 $r->get('/sie/export', [Sie::class, 'export']);
 $r->post('/sie/preview', [Sie::class, 'preview']);
