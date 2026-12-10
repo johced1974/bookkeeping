@@ -6,3 +6,4 @@
 !/storage/**/.gitkeep
 /dist/
 .DS_Store
+/storage/closing/*
