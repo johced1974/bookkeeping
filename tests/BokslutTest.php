@@ -211,3 +211,29 @@ test('bokslut: a document from another company is flagged and not used until acc
     assert_true(ClosingService::document($t, $id)['usable'], 'usable after accept');
     @unlink($tmp);
 });
+
+test('bokslut: "Hämta IB från bokslutet" fills an empty IB from the uploaded previous bokslut', function () {
+    $t = make_company();
+    $y = FiscalYearService::current($t);
+    Db::insert('bookkeeping_closing_documents', [
+        'tenant_id' => $t, 'period_start' => '2025-01-01', 'period_end' => '2025-12-31', 'kind' => 'annual_report', 'original_name' => 'ar2025.pdf',
+        'mime_type' => 'application/pdf', 'size_bytes' => 1, 'sha256' => str_repeat('b', 64), 'storage_path' => 'x.pdf',
+        'extracted_json' => json_encode(['source' => 'ai', 'org_nr' => '556677-8899', 'values' => [
+            ['code' => '7281', 'amount' => 2001], ['code' => '7301', 'amount' => 100000], ['code' => '7302', 'amount' => -202575],
+            ['code' => '7369', 'amount' => 89575], ['code' => '7370', 'amount' => 15001], ['code' => '7550', 'amount' => 30000],
+        ]]),
+    ]);
+    $run = YearCheckService::run($t, $y);
+    assert_eq('error', check_level($run, 'ib_vs_archive'));
+    $plan = ClosingService::openingFromArchive($t, $y);
+    $byAcc = array_column($plan['rows'], 'kr', 'account');
+    assert_eq(['1930' => 2001, '2081' => 100000, '2099' => -30000, '2091' => -172575, '2890' => 89575, '2990' => 15001], array_map('intval', $byAcc) + [], 'suggested accounts');
+    $lines = array_map(fn ($r) => ['account' => $r['account'], 'side' => $r['side'], 'amount' => number_format($r['kr'], 0, ',', "\u{00A0}")], $plan['rows']);
+    assert_eq(6, ClosingService::applyOpening($t, $y, $lines));
+    $ib = FiscalYearService::openingBalances($t, (int) $y['id']);
+    assert_eq(200100, $ib[1930]);
+    assert_eq(3000000, $ib[2099], 'loss is a debit on 2099');
+    assert_eq('ok', check_level(YearCheckService::run($t, $y), 'ib_vs_archive'), 'check passes after');
+    $bad = $lines; $bad[0]['amount'] = '1';
+    try { ClosingService::applyOpening($t, $y, $bad); assert_true(false, 'unbalanced accepted'); } catch (\App\Core\ValidationException $e) { assert_true(true); }
+});
