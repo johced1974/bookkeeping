@@ -96,6 +96,14 @@ return [
         '7450' => ['3.26', 'Årets resultat, vinst', 'Profit for the year', 'result'],
         '7550' => ['3.27', 'Årets resultat, förlust', 'Loss for the year', 'result'],
     ],
+    // Default BAS account for each balance-sheet field when opening balances are taken from an earlier
+    // bokslut ("Hämta IB från bokslutet"). The user can change the account in the preview.
+    'ib_accounts' => [
+        '7201' => 1010, '7214' => 1110, '7215' => 1220, '7230' => 1310, '7233' => 1350, '7234' => 1360, '7235' => 1380,
+        '7243' => 1460, '7244' => 1400, '7251' => 1510, '7261' => 1680, '7263' => 1790, '7271' => 1810, '7281' => 1930,
+        '7301' => 2081, '7302' => 2091, '7321' => 2110, '7322' => 2150, '7352' => 2350, '7360' => 2480, '7361' => 2410,
+        '7362' => 2420, '7365' => 2440, '7368' => 2510, '7369' => 2890, '7370' => 2990,
+    ],
     'pairs' => ['7420' => '7525', '7421' => '7526', '7422' => '7527'],
     'ranges' => [
         [1088, 1088, '7202'], [1000, 1099, '7201'],

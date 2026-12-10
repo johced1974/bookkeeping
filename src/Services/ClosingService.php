@@ -462,17 +462,108 @@ final class ClosingService
                 continue;
             }
             if (($x['source'] ?? '') === 'sru' && $d['period_end'] === $want) {
-                return ['values' => $x['sru']['forms']['INK2R'] ?? [], 'ink2s' => $x['sru']['forms']['INK2S'] ?? [], 'source' => $d['original_name'], 'label' => self::labelFor($d['period_start'], $want)];
+                return ['values' => $x['sru']['forms']['INK2R'] ?? [], 'ink2s' => $x['sru']['forms']['INK2S'] ?? [], 'source' => $d['original_name'], 'label' => self::labelFor($d['period_start'], $want), 'doc_id' => (int) $d['id']];
             }
             if (($x['source'] ?? '') === 'ai' && !$best) {
                 if ($d['period_end'] === $want && !empty($x['values'])) {
-                    $best = ['values' => self::codeList($x['values']), 'ink2s' => [], 'source' => $d['original_name'], 'label' => self::labelFor($d['period_start'], $want)];
+                    $best = ['values' => self::codeList($x['values']), 'ink2s' => [], 'source' => $d['original_name'], 'label' => self::labelFor($d['period_start'], $want), 'doc_id' => (int) $d['id']];
                 } elseif ($d['period_end'] !== null && !empty($x['previous_values']) && (new \DateTimeImmutable($d['period_end']))->modify('-1 year')->format('Y-m-d') === $want) {
-                    $best = ['values' => self::codeList($x['previous_values']), 'ink2s' => [], 'source' => $d['original_name'], 'label' => self::labelFor(null, $want)];
+                    $best = ['values' => self::codeList($x['previous_values']), 'ink2s' => [], 'source' => $d['original_name'], 'label' => self::labelFor(null, $want), 'doc_id' => (int) $d['id']];
                 }
             }
         }
         return $best;
+    }
+
+    /**
+     * "Hämta IB från bokslutet": opening balances for $year built from the balance sheet of the uploaded
+     * previous bokslut, one BAS account per field. Fritt eget kapital is split into the previous year's
+     * result (2099) and earlier years' (2091). Rows: code, label, side (asset|liab), kr (as printed), account.
+     * Null when there is no usable earlier bokslut, or when the previous year is in the books (carry over instead).
+     */
+    public static function openingFromArchive(int $tenantId, array $year): ?array
+    {
+        if (FiscalYearService::previous($tenantId, $year)) {
+            return null;
+        }
+        $cmp = self::previousFromArchive($tenantId, $year);
+        if (!$cmp) {
+            return null;
+        }
+        $def = Ink2Service::def();
+        $chart = AccountService::map($tenantId);
+        $rows = [];
+        foreach ($def['fields'] as $code => $f) {
+            $code = (string) $code;
+            $kr = (int) ($cmp['values'][$code] ?? 0);
+            if ($kr === 0 || !in_array($f[3], ['asset', 'liab'], true)) {
+                continue;
+            }
+            $row = ['code' => $code, 'ruta' => $f[0], 'label' => $f[1], 'side' => $f[3], 'kr' => $kr, 'account' => self::ibAccount($code, $chart)];
+            if ($code === '7302') {
+                $result = (int) ($cmp['values']['7450'] ?? 0) - (int) ($cmp['values']['7550'] ?? 0);
+                if ($result !== 0 && $result !== $kr) {
+                    $rows[] = array_merge($row, ['label' => t('closing.ib_prev_result'), 'kr' => $result, 'account' => 2099]);
+                    $row['kr'] = $kr - $result;
+                    $row['label'] = t('closing.ib_retained');
+                }
+            }
+            $rows[] = $row;
+        }
+        if (!$rows) {
+            return null;
+        }
+        $existing = FiscalYearService::openingBalances($tenantId, (int) $year['id']);
+        return ['source' => $cmp['source'], 'doc_id' => $cmp['doc_id'] ?? null, 'label' => $cmp['label'], 'rows' => $rows, 'existing' => count(array_filter($existing))];
+    }
+
+    private static function ibAccount(string $code, array $chart): int
+    {
+        $want = (int) (Ink2Service::def()['ib_accounts'][$code] ?? 0);
+        if ($want && Ink2Service::codeFor($want) === $code) {
+            return $want;
+        }
+        foreach ($chart as $n => $a) {
+            if (Ink2Service::codeFor((int) $n, $a['sru_code'] ?? null) === $code) {
+                return (int) $n;
+            }
+        }
+        foreach (Ink2Service::def()['ranges'] as [$from, , $c]) {
+            if ($c === $code) {
+                return (int) $from;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Save opening balances from the preview: lines of [account, side asset|liab, amount as printed].
+     * Replaces the year's whole IB. Returns the number of accounts set.
+     */
+    public static function applyOpening(int $tenantId, array $year, array $lines): int
+    {
+        if (FiscalYearService::previous($tenantId, $year)) {
+            throw new ValidationException('closing.ib_use_carry_over');
+        }
+        $balances = [];
+        foreach ($lines as $l) {
+            $acc = (int) ($l['account'] ?? 0);
+            $amt = Money::parse((string) ($l['amount'] ?? '')) ?? 0;
+            if ($amt === 0 && $acc === 0) {
+                continue;
+            }
+            if ($acc < 1000 || $acc > 2999) {
+                throw new ValidationException('closing.ib_bad_account', ['account' => (string) ($l['account'] ?? '')]);
+            }
+            AccountService::ensure($tenantId, $acc, (string) $acc);
+            $balances[$acc] = ($balances[$acc] ?? 0) + (($l['side'] ?? '') === 'liab' ? -$amt : $amt);
+        }
+        $balances = array_filter($balances);
+        if (!$balances) {
+            throw new ValidationException('closing.ib_nothing');
+        }
+        FiscalYearService::setOpeningBalances($tenantId, (int) $year['id'], $balances);
+        return count($balances);
     }
 
     private static function labelFor(?string $start, string $end): string

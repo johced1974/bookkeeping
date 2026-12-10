@@ -56,6 +56,8 @@ $r->get('/bokslut', [\App\Controllers\BokslutController::class, 'index']);
 $r->post('/bokslut/create', [\App\Controllers\BokslutController::class, 'create']);
 $r->post('/bokslut/save', [\App\Controllers\BokslutController::class, 'save']);
 $r->post('/bokslut/fix-ib', [\App\Controllers\BokslutController::class, 'fixIb']);
+$r->get('/bokslut/opening', [\App\Controllers\BokslutController::class, 'opening']);
+$r->post('/bokslut/opening', [\App\Controllers\BokslutController::class, 'applyOpening']);
 $r->post('/bokslut/voucher', [\App\Controllers\BokslutController::class, 'voucher']);
 $r->post('/bokslut/close', [\App\Controllers\BokslutController::class, 'close']);
 $r->get('/bokslut/tax', [\App\Controllers\BokslutController::class, 'tax']);

@@ -136,6 +136,36 @@ final class BokslutController extends Controller
         }
     }
 
+    /** "Hämta IB från bokslutet": preview of opening balances taken from the uploaded previous bokslut. */
+    public function opening(Request $r): Response
+    {
+        $this->tenant();
+        $year = $this->year();
+        $plan = ClosingService::openingFromArchive(Tenant::id(), $year);
+        if (!$plan) {
+            $this->flash('closing.ib_no_source');
+            return $this->redirect('bokslut');
+        }
+        $accounts = \App\Services\AccountService::map(Tenant::id());
+        return $this->view('bokslut/opening', compact('year', 'plan', 'accounts'));
+    }
+
+    public function applyOpening(Request $r): Response
+    {
+        $this->tenant();
+        Tenant::requireWrite();
+        $acc = (array) ($r->post['account'] ?? []);
+        $amt = (array) ($r->post['amount'] ?? []);
+        $side = (array) ($r->post['side'] ?? []);
+        $lines = [];
+        foreach ($acc as $i => $a) {
+            $lines[] = ['account' => $a, 'amount' => $amt[$i] ?? '', 'side' => $side[$i] ?? ''];
+        }
+        $n = ClosingService::applyOpening(Tenant::id(), $this->year(), $lines);
+        $this->flash('closing.ib_saved', ['count' => $n]);
+        return $this->redirect('bokslut');
+    }
+
     public function archive(Request $r): Response
     {
         $this->tenant();

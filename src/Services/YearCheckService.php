@@ -76,7 +76,8 @@ final class YearCheckService
             $cmp = ClosingService::previousFromArchive($tenantId, $year);
             if ($cmp) {
                 $rows = self::compareWithArchive($tenantId, $year, $ib, $cmp['values']);
-                $add('ib_vs_archive', $rows ? 'error' : 'ok', ['source' => $cmp['source'], 'count' => count($rows)], $rows);
+                $empty = !array_filter($ib);
+                $add('ib_vs_archive', $rows ? 'error' : 'ok', ['source' => $cmp['source'], 'label' => $cmp['label'], 'count' => count($rows), 'empty' => $empty], $rows, $rows && $year['status'] !== 'closed' ? 'ib_from_archive' : null);
             } else {
                 $add('no_previous', 'info');
             }

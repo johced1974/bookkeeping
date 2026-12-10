@@ -60,7 +60,7 @@ $step = $check['errors'] ? 1 : (!$closing ? 1 : ($tax['tax_to_book'] !== 0 && $i
       <span class="bk-check-ico"><?= $icon[$c['level']] ?></span>
       <div class="bk-check-body">
         <strong><?= e(t('check.' . $c['key'] . '.title', $c['params'])) ?></strong>
-        <?php $msg = t('check.' . $c['key'] . '.' . $c['level'], $c['params']); if ($msg !== 'check.' . $c['key'] . '.' . $c['level']): ?><p><?= e($msg) ?></p><?php endif; ?>
+        <?php $msg = t('check.' . $c['key'] . '.' . (!empty($c['params']['empty']) && $c['level'] === 'error' ? 'empty' : $c['level']), $c['params']); if ($msg !== 'check.' . $c['key'] . '.' . $c['level']): ?><p><?= e($msg) ?></p><?php endif; ?>
         <?php if ($c['rows']): ?>
           <details<?= $c['level'] === 'error' ? ' open' : '' ?>><summary><?= e(t('check.details', ['n' => count($c['rows'])])) ?></summary>
           <table class="table bk-mini">
@@ -84,6 +84,11 @@ $step = $check['errors'] ? 1 : (!$closing ? 1 : ($tax['tax_to_book'] !== 0 && $i
           </form>
         <?php elseif ($c['fix'] === 'carry_over' && $w): ?>
           <form method="post" action="<?= e(url('years/' . $year['id'] . '/carry-over')) ?>" class="bk-fix" data-confirm="<?= e(t('years.confirm_carry')) ?>"><?= csrf_field() ?><button class="btn btn-primary btn-sm"><?= e(t('years.carry_over')) ?></button></form>
+        <?php elseif ($c['fix'] === 'ib_from_archive' && $w): ?>
+          <div class="bk-fix bk-explain">
+            <p><?= e(t('check.ib_vs_archive.why')) ?></p>
+            <a class="btn btn-primary btn-sm" href="<?= e(url('bokslut/opening')) ?>"><?= e(t('closing.ib_from_archive')) ?></a>
+          </div>
         <?php elseif ($c['fix'] === 'dispose_result' && $w && !$closed): ?>
           <form method="post" action="<?= e(url('bokslut/voucher')) ?>" class="bk-fix"><?= csrf_field() ?><input type="hidden" name="kind" value="dispose"><button class="btn btn-ghost btn-sm"><?= e(t('check.fix_dispose')) ?></button></form>
         <?php elseif ($c['key'] === 'no_previous'): ?>
