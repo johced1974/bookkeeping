@@ -105,3 +105,5 @@ body.ar-doc { margin: 0; background: #e2e8f0; font: 11pt/1.5 Georgia, "Times New
 .bk-drop-ico { font-size: 26px; }
 .bk-reading { padding: 8px 12px; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: 13px; margin: 0; }
 .bk-reading.err { background: #fef2f2; color: #b91c1c; }
+.bk-alert.danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.bk-alert.danger p { margin: 4px 0 8px; }

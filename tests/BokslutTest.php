@@ -187,3 +187,27 @@ test('bokslut: period guessed from file name, same file uploaded twice is kept o
     assert_eq('2024-12-31', ClosingService::document($t, $a)['period_end']);
     @unlink($tmp);
 });
+
+test('bokslut: a document from another company is flagged and not used until accepted', function () {
+    $t = make_company(); // Testbolaget AB, 556677-8899
+    assert_eq('ok', ClosingService::companyCheck($t, '165566778899', null), 'SRU form of org nr');
+    assert_eq('ok', ClosingService::companyCheck($t, 'SE556677889901', null), 'VAT number');
+    assert_eq('ok', ClosingService::companyCheck($t, null, 'TESTBOLAGET aktiebolag'), 'name without legal form');
+    assert_eq('mismatch', ClosingService::companyCheck($t, '556745-0589', 'Testbolaget AB'), 'org nr wins over name');
+    assert_eq('mismatch', ClosingService::companyCheck($t, null, 'Annat Bolag AB'));
+    assert_eq('unknown', ClosingService::companyCheck($t, null, null));
+
+    $y = FiscalYearService::current($t);
+    $tenant = ['name' => 'Annat Bolag AB', 'org_nr' => '556745-0589', 'address_line1' => '', 'postal_code' => '', 'city' => '', 'email' => ''];
+    $files = Ink2Service::sruFiles($tenant, FiscalYearService::find($t, (int) $y['id']), ['7410' => 5000000], ['surplus' => 0, 'deficit' => 0, 'values' => []] + Ink2Service::tax($t, $y, []), new DateTimeImmutable('2026-03-01'));
+    $tmp = tempnam(sys_get_temp_dir(), 'sru');
+    file_put_contents($tmp, str_replace('2026P4', '2025P4', $files['blanketter']));
+    $id = ClosingService::upload($t, $tmp, 'BLANKETTER.SRU');
+    $d = ClosingService::document($t, $id);
+    assert_eq('mismatch', $d['extracted']['company_check']);
+    assert_true(!$d['usable'], 'not usable');
+    assert_eq(null, ClosingService::previousFromArchive($t, $y), 'ignored for comparison');
+    ClosingService::acceptCompany($t, $id);
+    assert_true(ClosingService::document($t, $id)['usable'], 'usable after accept');
+    @unlink($tmp);
+});
