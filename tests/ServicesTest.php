@@ -350,3 +350,54 @@ test('AI usage cap per client', function () {
     App\Services\AiUsageService::record($t, (object) ['inputTokens' => 0, 'outputTokens' => 100000]);
     assert_throws('ai.limit_reached', fn () => App\Services\AiUsageService::assertWithinLimit($t));
 });
+
+test('book check: unbalanced IB (unclosed prior year) is found and fixed via an IB proposal', function () {
+    $t = make_company(2025);
+    $y = FiscalYearService::current($t);
+    // Like an SIE import from a system where the prior year was never closed: IB does not add up.
+    foreach ([1930 => 5000000, 2081 => -2500000, 2440 => -272744] as $acc => $amt) {
+        Db::insert('bookkeeping_opening_balances', ['fiscal_year_id' => $y['id'], 'tenant_id' => $t, 'account_number' => $acc, 'amount_ore' => $amt]);
+    }
+    $codes = array_column(App\Services\BooksCheckService::check($t, $y), 'code');
+    assert_true(in_array('opening_unbalanced', $codes, true), 'gap found');
+    $s = new App\Services\AssistantService($t, true, $y);
+    $tool = fn (string $name, array $in) => (new ReflectionMethod($s, 'runTool'))->invoke($s, $name, $in);
+    $chk = $tool('check_books', []);
+    assert_eq('-22272.56', $chk['findings'][0]['data']['fix_delta_on_equity']);
+    assert_eq('22272.56', (new ReflectionMethod($s, 'compareOpening'))->invoke($s, [])['opening_sum']);
+    assert_throws_any(fn () => $tool('propose_opening_balances', ['date' => '2025-01-01', 'changes' => [['account' => 2099, 'new_amount' => -100]], 'explanation' => 'x']));
+    assert_throws_any(fn () => $tool('propose_opening_balances', ['date' => '2025-01-01', 'changes' => [['account' => 3001, 'new_amount' => -22272.56]], 'explanation' => 'x']));
+    $tool('propose_opening_balances', ['date' => '2025-01-01', 'changes' => [['account' => 2099, 'new_amount' => -22272.56]], 'explanation' => 'Resultat 2024']);
+    assert_eq(2227256, array_sum(FiscalYearService::openingBalances($t, (int) $y['id'])), 'proposal changes nothing');
+    $p = (new ReflectionProperty($s, 'proposals'))->getValue($s)[0];
+    assert_eq('opening', $p['kind']);
+    App\Services\AssistantService::applyOpeningProposal($t, (int) $y['id'], $p['changes']);
+    $ib = FiscalYearService::openingBalances($t, (int) $y['id']);
+    assert_eq(0, array_sum($ib), 'IB balances after apply');
+    assert_eq(-2227256, $ib[2099]);
+    assert_eq([], array_values(array_filter(array_column(App\Services\BooksCheckService::check($t, $y), 'code'), fn ($c) => $c === 'opening_unbalanced')));
+    FiscalYearService::close($t, (int) $y['id']);
+    assert_throws('assistant.opening_invalid', fn () => App\Services\AssistantService::applyOpeningProposal($t, (int) $y['id'], $p['changes']));
+});
+
+test('book check: IB that differs from the previous year UB, numbering gaps, odd signs', function () {
+    $t = make_company(2025);
+    VoucherService::createPosted($t, v('2025-03-01', 'Försäljning', [[1930, '1000', ''], [3001, '', '1000']]));
+    VoucherService::createPosted($t, v('2025-04-01', 'Hyra', [[5010, '1500', ''], [1930, '', '1500']]));
+    $y26 = FiscalYearService::find($t, FiscalYearService::createNext($t));
+    FiscalYearService::carryOver($t, (int) $y26['id']);
+    $cmp = App\Services\BooksCheckService::openingVsPreviousClosing($t, $y26);
+    assert_eq([], $cmp['differences'], 'carry-over matches');
+    // The previous year is changed after the carry-over.
+    VoucherService::createPosted($t, v('2025-12-31', 'Sen faktura', [[6110, '200', ''], [2440, '', '200']]));
+    $cmp = App\Services\BooksCheckService::openingVsPreviousClosing($t, $y26);
+    assert_eq([2099, 2440], array_column($cmp['differences'], 'account'));
+    $y25 = FiscalYearService::forDate($t, '2025-06-01');
+    $codes = array_column(App\Services\BooksCheckService::check($t, $y25), 'code');
+    assert_true(in_array('unusual_balances', $codes, true), 'bank in credit flagged');
+    Db::run('DELETE FROM bookkeeping_vouchers WHERE tenant_id = ? AND description = ?', [$t, 'Hyra']);
+    $gaps = array_values(array_filter(App\Services\BooksCheckService::check($t, $y25), fn ($f) => $f['code'] === 'numbering_gaps'));
+    assert_eq([2], $gaps[0]['data'][0]['missing']);
+    $codes26 = array_column(App\Services\BooksCheckService::check($t, $y26), 'code');
+    assert_true(in_array('opening_differs_from_previous_closing', $codes26, true));
+});

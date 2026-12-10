@@ -18,6 +18,7 @@ Plain PHP 8.2+ and MySQL/MariaDB, no build step, so it runs on ordinary shared h
 - **Audit trail** (behandlingshistorik) of every change.
 - **REST API** for other systems (e.g. booking sites) to push verifikat, with per-company API keys and idempotent `external_id`.
 - **Swedish and English** UI.
+- **Invoicing**: products/services (price, VAT rate, sales account), customers (Swedish, EU reverse charge, export; invoice language), invoices with autosave, PDF (dompdf), e-mail (PHPMailer/SMTP) with a personal invoice link whose views/downloads are logged as delivery proof, payments and credit invoices. Booking follows the company's method: faktureringsmetoden books 1510/30xx/26xx on issue and 1930/1510 on payment; kontantmetoden books sales and VAT pro rata on payment.
 
 Designed for later phases: the VAT boxes and saved VAT returns are ready for a Skatteverket export, and accounts have SRU codes for Bokslut/INK2.
 
