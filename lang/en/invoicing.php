@@ -81,5 +81,10 @@ return [
     'inv.ev_emailed' => 'E-mail sent', 'inv.ev_email_opened' => 'E-mail opened', 'inv.ev_viewed' => 'Invoice viewed via the link', 'inv.ev_downloaded' => 'PDF downloaded via the link',
     'inv.ev_auto' => 'Probably an automatic link scan, not a person',
     'inv.delivery_hint' => '"Viewed" and "downloaded" are the solid proof. "E-mail opened" is a hint: some mail apps (e.g. Apple Mail) load images automatically, others block them.',
+    'email.title' => 'Invoice {number}', 'email.title_credit' => 'Credit note {number}', 'email.amount_due' => 'Amount due', 'email.credited' => 'Amount credited',
+    'email.due_line' => 'Due {date}', 'email.button' => 'View and download invoice', 'email.button_credit' => 'View credit note',
+    'email.button_hint' => 'The invoice opens in your browser and can be downloaded as PDF.', 'email.number' => 'Invoice number', 'email.date' => 'Invoice date',
+    'email.due' => 'Due date', 'email.ocr' => 'Reference (OCR)', 'email.reply_hint' => 'Questions about the invoice? Just reply to this e-mail.',
+    'email.preheader' => 'Invoice from {company} for {amount}, due {due}.', 'email.preheader_credit' => 'Credit note from {company} for {amount}.',
     'vouchers.source_invoice' => 'Customer invoice', 'vouchers.source_invoice_payment' => 'Payment received',
 ];
