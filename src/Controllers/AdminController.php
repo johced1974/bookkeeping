@@ -189,6 +189,27 @@ final class AdminController extends Controller
         return $this->redirect('admin/companies');
     }
 
+    /** Switch the Bokföring or Fakturering module on/off for one company. Data is kept either way. */
+    public function tenantModule(Request $r): Response
+    {
+        Auth::requireSuperAdmin();
+        $id = $this->intParam($r, 'id');
+        $module = (string) $r->input('module', '');
+        if (!in_array($module, Tenant::MODULES, true)) {
+            throw new \App\Core\HttpException(400);
+        }
+        $on = $r->input('on') === '1' ? 1 : 0;
+        $name = (string) Db::value('SELECT name FROM bookkeeping_tenants WHERE id = ?', [$id]);
+        if ($name === '') {
+            throw new \App\Core\HttpException(404);
+        }
+        Db::update('bookkeeping_tenants', ['module_' . $module => $on], ['id' => $id]);
+        Audit::log($id, 'tenant', $id, 'module_' . $module . ($on ? '_on' : '_off'));
+        $this->flash('module.saved', ['module' => t('module.' . $module), 'state' => t($on ? 'module.on_state' : 'module.off_state'), 'company' => $name]);
+        $back = (int) $r->input('client', 0);
+        return $this->redirect('admin/companies', $back ? ['client' => $back] : []);
+    }
+
     public function enterTenant(Request $r): Response
     {
         Auth::requireSuperAdmin();

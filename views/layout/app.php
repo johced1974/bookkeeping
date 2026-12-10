@@ -42,7 +42,7 @@ $showWelcome = $tenant && $user && empty($onb['welcome_hidden']) && empty($_SESS
 if ($showWelcome) {
     $_SESSION['welcome_shown'] = true;
 }
-$draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND status = \'draft\'', [$tenant['id']]) : 0;
+$draftCount = $tenant && Tenant::hasModule('bookkeeping') ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouchers WHERE tenant_id = ? AND status = \'draft\'', [$tenant['id']]) : 0;
 ?><!DOCTYPE html>
 <html lang="<?= e(I18n::locale()) ?>">
 <head>
@@ -56,7 +56,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
 <body<?= $adminMode ? ' class="admin-mode"' : '' ?>>
 <div class="shell">
   <aside class="sidebar">
-    <a class="brand" href="<?= e(url('/')) ?>">
+    <a class="brand" href="<?= e(url($tenant && !$adminMode ? Tenant::homePath() : '/')) ?>">
       <span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect x="3" y="3" width="26" height="26" rx="8" fill="url(#bg)"/><path d="M10 21V11h7a4 4 0 0 1 0 8h-7M15 19l4 4" stroke="#0f172a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="brand-text">Cass<strong>Bookkeeping</strong></span>
     </a>
@@ -75,25 +75,32 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
       <a class="nav-item nav-back" href="<?= e(url($tenant ? '/' : 'companies')) ?>"><i class="ico ico-back"></i><span><?= e(t('nav.exit_admin')) ?><?php if ($tenant): ?><small><?= e($tenant['name']) ?></small><?php endif; ?></span></a>
     </nav>
     <?php elseif ($tenant): ?>
+    <?php $modBk = Tenant::hasModule('bookkeeping'); $modInv = Tenant::hasModule('invoicing'); ?>
     <nav class="nav">
+      <?php if ($modBk): ?>
       <div class="nav-label"><?= e(t('nav.bookkeeping')) ?></div>
       <a class="nav-item<?= $active('/') ?>" href="<?= e(url('/')) ?>"><i class="ico ico-home"></i><?= e(t('nav.dashboard')) ?></a>
       <a class="nav-item<?= $active('/vouchers') ?>" href="<?= e(url('vouchers')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.vouchers')) ?><?php if ($draftCount): ?><span class="pill"><?= $draftCount ?></span><?php endif; ?></a>
       <a class="nav-item<?= $active('/accounts') ?>" href="<?= e(url('accounts')) ?>"><i class="ico ico-list"></i><?= e(t('nav.accounts')) ?></a>
       <a class="nav-item<?= $active('/years') ?>" href="<?= e(url('years')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.years')) ?></a>
+      <?php endif; ?>
+      <?php if ($modInv): ?>
       <div class="nav-label"><?= e(t('nav.invoicing')) ?></div>
       <a class="nav-item<?= $active('/invoices') && !str_starts_with($path, '/invoices/settings') ? ' active' : '' ?>" href="<?= e(url('invoices')) ?>"><i class="ico ico-doc"></i><?= e(t('nav.invoices')) ?></a>
       <a class="nav-item<?= $active('/customers') ?>" href="<?= e(url('customers')) ?>"><i class="ico ico-users"></i><?= e(t('nav.customers')) ?></a>
       <a class="nav-item<?= $active('/products') ?>" href="<?= e(url('products')) ?>"><i class="ico ico-list"></i><?= e(t('nav.products')) ?></a>
       <?php if (App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/invoices/settings') ?>" href="<?= e(url('invoices/settings')) ?>"><i class="ico ico-building"></i><?= e(t('nav.invoice_settings')) ?></a><?php endif; ?>
+      <?php endif; ?>
+      <?php if ($modBk): ?>
       <div class="nav-label"><?= e(t('nav.reports')) ?></div>
       <a class="nav-item<?= $active('/reports/vat') ?>" href="<?= e(url('reports/vat')) ?>"><i class="ico ico-pct"></i><?= e(t('nav.vat')) ?></a>
       <a class="nav-item<?= $path === '/reports' || (str_starts_with($path, '/reports/') && !str_starts_with($path, '/reports/vat')) ? ' active' : '' ?>" href="<?= e(url('reports')) ?>"><i class="ico ico-chart"></i><?= e(t('nav.reports_all')) ?></a>
       <a class="nav-item<?= $active('/sie') ?>" href="<?= e(url('sie')) ?>"><i class="ico ico-swap"></i><?= e(t('nav.sie')) ?></a>
+      <?php endif; ?>
       <div class="nav-label"><?= e(t('nav.company')) ?></div>
       <a class="nav-item<?= $path === '/company' ? ' active' : '' ?>" href="<?= e(url('company')) ?>"><i class="ico ico-building"></i><?= e(t('nav.company_info')) ?></a>
       <a class="nav-item<?= $active('/company/members') ?>" href="<?= e(url('company/members')) ?>"><i class="ico ico-users"></i><?= e(t('nav.members')) ?></a>
-      <?php if (App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/company/api') ?>" href="<?= e(url('company/api')) ?>"><i class="ico ico-plug"></i><?= e(t('nav.api')) ?></a><?php endif; ?>
+      <?php if ($modBk && App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/company/api') ?>" href="<?= e(url('company/api')) ?>"><i class="ico ico-plug"></i><?= e(t('nav.api')) ?></a><?php endif; ?>
       <a class="nav-item<?= $active('/company/audit') ?>" href="<?= e(url('company/audit')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.audit')) ?></a>
     </nav>
     <?php endif; ?>
@@ -134,7 +141,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
           <span><strong><?= e($tenant['name']) ?><?php if (!empty($tenant['is_test'])): ?> <span class="badge badge-test">TEST</span><?php endif; ?></strong><small><?= $tenant['org_nr'] !== '' ? e($tenant['org_nr']) . ' · ' : '' ?><?= e(t('role.' . Tenant::role())) ?></small></span>
           <i class="ico ico-chevron"></i>
         </a>
-        <?php if ($years): ?>
+        <?php if ($years && !$adminMode && Tenant::hasModule('bookkeeping')): ?>
         <form method="post" action="<?= e(url('year/select')) ?>" class="year-select">
           <?= csrf_field() ?>
           <label><?= e(t('years.fiscal_year')) ?></label>
@@ -148,7 +155,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
         <?php endif; ?>
       </div>
       <div class="topbar-right">
-        <?php if ($tenant && !$adminMode && Tenant::canWrite()): ?>
+        <?php if ($tenant && !$adminMode && Tenant::canWrite() && Tenant::hasModule('bookkeeping')): ?>
           <a class="btn btn-primary btn-new" href="<?= e(url('vouchers/new')) ?>" title="<?= e(t('vouchers.new')) ?>"><i class="ico ico-plus"></i><span><?= e(t('vouchers.new')) ?></span></a>
         <?php endif; ?>
         <?php if ($tenant && !$adminMode): ?><button type="button" class="help-btn" data-help aria-label="<?= e(t('tour.help')) ?>" title="<?= e(t('tour.help')) ?>">?</button>
@@ -180,7 +187,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     <p><?= e(t('welcome.lead')) ?></p>
   </div>
   <div class="welcome-grid">
-    <?php foreach ([['🧾', 'vouchers'], ['📷', 'ai'], ['%', 'vat'], ['📊', 'reports'], ['⇄', 'sie'], ['🔌', 'api'], ['🏢', 'companies'], ['🧪', 'test']] as [$ico, $k]): ?>
+    <?php foreach ([['🧾', 'vouchers'], ['📷', 'ai'], ['%', 'vat'], ['📊', 'reports'], ['⇄', 'sie'], ['🔌', 'api'], ['🏢', 'companies'], ['🧪', 'test']] as [$ico, $k]): if (!Tenant::hasModule('bookkeeping') && !in_array($k, ['companies', 'test'], true)) { continue; } ?>
       <div class="welcome-item"><span class="welcome-ico"><?= $ico ?></span><div><strong><?= e(t('welcome.' . $k . '.t')) ?></strong><span><?= e(t('welcome.' . $k . '.d')) ?></span></div></div>
     <?php endforeach; ?>
   </div>
@@ -192,7 +199,7 @@ $draftCount = $tenant ? (int) Db::value('SELECT COUNT(*) FROM bookkeeping_vouche
     </div>
   </div>
 </dialog>
-<?php if (\App\Services\ReceiptAiService::enabled()): ?>
+<?php if (\App\Services\ReceiptAiService::enabled() && Tenant::hasModule('bookkeeping')): ?>
 <button type="button" class="ai-fab" data-ai-open aria-controls="ai-panel" aria-expanded="false"><span class="ai-spark">✦</span><span class="ai-fab-label"><?= e(t('assistant.open')) ?></span></button>
 <aside class="ai-panel" id="ai-panel" hidden aria-label="<?= e(t('assistant.title')) ?>" data-tenant="<?= (int) Tenant::id() ?>"
   data-labels="<?= e(json_encode(['hello' => t('assistant.hello', ['company' => Tenant::current()['name']]), 'thinking' => t('assistant.thinking'), 'error' => t('assistant.error'), 'proposal' => t('assistant.proposal'), 'fill' => t('assistant.fill'), 'filled' => t('assistant.filled'), 'fill_hint' => t('assistant.fill_hint'), 'participants' => t('editor.rep_participants'), 'purpose' => t('editor.rep_purpose'), 'missing' => t('assistant.missing'), 'opening_proposal' => t('assistant.opening_proposal'), 'apply_opening' => t('assistant.apply_opening'), 'opening_applied' => t('assistant.opening_applied'), 'opening_hint' => t('assistant.opening_hint'), 'ib_current' => t('assistant.ib_current'), 'ib_new' => t('assistant.ib_new'), 'suggest' => [t('assistant.s2'), t('assistant.s5'), t('assistant.s1'), t('assistant.s3'), t('assistant.s4')]], JSON_UNESCAPED_UNICODE)) ?>">

@@ -5,7 +5,7 @@ $title = ($isCredit ? t('inv.credit') : t('inv.invoice')) . ' ' . $inv['number']
 $w = App\Core\Tenant::canWrite() && $inv['status'] !== 'draft';
 $remaining = InvoiceService::remaining($inv);
 $overdue = InvoiceService::isOverdue($inv);
-$vl = fn ($id) => isset($vouchers[(int) $id]) && $vouchers[(int) $id] ? '<a class="link vnum" href="' . e(url('vouchers/' . $id)) . '">' . e($vouchers[(int) $id]['series'] . $vouchers[(int) $id]['number']) . '</a>' : '';
+$vl = fn ($id) => isset($vouchers[(int) $id]) && $vouchers[(int) $id] ? (\App\Core\Tenant::hasModule('bookkeeping') ? '<a class="link vnum" href="' . e(url('vouchers/' . $id)) . '">' . e($vouchers[(int) $id]['series'] . $vouchers[(int) $id]['number']) . '</a>' : '<span class="vnum">' . e($vouchers[(int) $id]['series'] . $vouchers[(int) $id]['number']) . '</span>') : '';
 $fullyCredited = (bool) array_filter($credits, fn ($c) => $c['status'] !== 'draft') && $inv['status'] === 'paid';
 ?>
 <link rel="stylesheet" href="<?= e(asset('invoicing.css')) ?>">

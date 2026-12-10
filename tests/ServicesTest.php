@@ -401,3 +401,20 @@ test('book check: IB that differs from the previous year UB, numbering gaps, odd
     $codes26 = array_column(App\Services\BooksCheckService::check($t, $y26), 'code');
     assert_true(in_array('opening_differs_from_previous_closing', $codes26, true));
 });
+
+test('modules: paths map to Bokföring/Fakturering, and a switched-off module is off for the company', function () {
+    assert_eq('invoicing', App\Core\Tenant::moduleForPath('/invoices/12/pdf'));
+    assert_eq('invoicing', App\Core\Tenant::moduleForPath('/customers'));
+    assert_eq('bookkeeping', App\Core\Tenant::moduleForPath('/reports/vat'));
+    assert_eq('bookkeeping', App\Core\Tenant::moduleForPath('/api/v1/vouchers'));
+    assert_eq(null, App\Core\Tenant::moduleForPath('/company'));
+    assert_eq(null, App\Core\Tenant::moduleForPath('/invoicesx'));
+    $id = TenantService::create(['name' => 'Modul AB', 'org_nr' => '556677-8899'], null);
+    $t = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$id]);
+    App\Core\Tenant::set($t, 'owner');
+    assert_true(App\Core\Tenant::hasModule('bookkeeping') && App\Core\Tenant::hasModule('invoicing'), 'both on by default');
+    Db::update('bookkeeping_tenants', ['module_bookkeeping' => 0], ['id' => $id]);
+    App\Core\Tenant::set(Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$id]), 'owner');
+    assert_true(!App\Core\Tenant::hasModule('bookkeeping'), 'bookkeeping off');
+    assert_eq('invoices', App\Core\Tenant::homePath());
+});
