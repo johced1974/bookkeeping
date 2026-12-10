@@ -29,11 +29,12 @@ final class AiConversationService
     }
 
     /** Append one exchange (user question + assistant reply with its proposals). Creates the conversation when $id is null. */
-    public static function append(int $tenantId, int $userId, ?int $id, string $question, string $reply, array $proposals): int
+    public static function append(int $tenantId, int $userId, ?int $id, string $question, string $reply, array $proposals, array $seed = []): int
     {
         $now = date('Y-m-d H:i:s');
         $conv = $id ? self::find($tenantId, $userId, $id) : null;
-        $messages = $conv['messages'] ?? [];
+        // $seed: earlier turns from the browser for a chat started before conversations were saved.
+        $messages = $conv['messages'] ?? self::cleanSeed($seed);
         $messages[] = ['role' => 'user', 'text' => $question];
         $messages[] = ['role' => 'assistant', 'text' => $reply, 'drafts' => array_values($proposals)];
         $messages = array_slice($messages, -self::MAX_MESSAGES);
@@ -42,12 +43,32 @@ final class AiConversationService
             Db::update('bookkeeping_ai_conversations', ['messages_json' => $json, 'message_count' => count($messages), 'updated_at' => $now], ['id' => $conv['id']]);
             return $conv['id'];
         }
-        $title = trim(preg_replace('/\s+/u', ' ', $question));
+        $first = array_values(array_filter($messages, fn ($m) => $m['role'] === 'user'))[0]['text'] ?? $question;
+        $title = trim(preg_replace('/\s+/u', ' ', $first));
         if (mb_strlen($title) > 120) {
             $title = rtrim(mb_substr($title, 0, 117)) . '…';
         }
         return Db::insert('bookkeeping_ai_conversations', ['tenant_id' => $tenantId, 'user_id' => $userId, 'title' => $title, 'messages_json' => $json,
             'message_count' => count($messages), 'created_at' => $now, 'updated_at' => $now]);
+    }
+
+    /** Keep only role, text and proposal cards from browser-supplied turns. */
+    private static function cleanSeed(array $seed): array
+    {
+        $out = [];
+        foreach (array_slice($seed, -self::MAX_MESSAGES) as $m) {
+            $m = (array) $m;
+            $text = mb_substr(trim((string) ($m['text'] ?? '')), 0, 20000);
+            if ($text === '') {
+                continue;
+            }
+            $row = ['role' => ($m['role'] ?? '') === 'assistant' ? 'assistant' : 'user', 'text' => $text];
+            if ($row['role'] === 'assistant' && !empty($m['drafts']) && is_array($m['drafts'])) {
+                $row['drafts'] = array_slice(array_values($m['drafts']), 0, 3);
+            }
+            $out[] = $row;
+        }
+        return $out;
     }
 
     /** Remember that the user applied a proposal card (so it shows as done when reopened). */

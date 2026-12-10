@@ -34,7 +34,7 @@ final class AssistantController extends Controller
         $message = (string) ($r->post['message'] ?? '');
         $svc = new AssistantService($tid, Tenant::canWrite(), $year);
         $result = $svc->chat($history, $message, (array) ($r->post['page'] ?? []));
-        $result['conversation_id'] = AiConversationService::append($tid, $uid, $conv ? $conv['id'] : null, trim($message), $result['reply'], $result['proposals']);
+        $result['conversation_id'] = AiConversationService::append($tid, $uid, $conv ? $conv['id'] : null, trim($message), $result['reply'], $result['proposals'], $conv ? [] : (array) ($r->post['history_full'] ?? []));
         $result['message_index'] = count(AiConversationService::find($tid, $uid, $result['conversation_id'])['messages']) - 1;
         return Response::json($result);
     }
