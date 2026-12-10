@@ -689,7 +689,12 @@ final class InvoiceService
             $body = (string) $s['email_body'];
         }
         $ph = self::placeholders($tenantId, $inv);
-        return ['to' => $inv['customer_email'], 'subject' => strtr($subject, $ph), 'body' => strtr($body, $ph)];
+        // The customer's e-mail may have been added after the invoice was issued: fall back to the current one.
+        $to = $inv['customer_email'];
+        if ($to === '' && $inv['customer_id']) {
+            $to = (string) (CustomerService::find($tenantId, (int) $inv['customer_id'])['email'] ?? '');
+        }
+        return ['to' => $to, 'subject' => strtr($subject, $ph), 'body' => strtr($body, $ph)];
     }
 
     /** E-mail the invoice PDF. @return string[] recipients */
@@ -723,7 +728,15 @@ final class InvoiceService
             $body = rtrim($body) . "\n\n" . ($inv['language'] === 'en' ? 'View and download the invoice: ' : 'Visa och ladda ner fakturan: ') . $link;
         }
         $body = mb_substr($body, 0, 10000);
-        $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">'
+        // Company logo (Fakturainställningar) as an inline image at the top of the e-mail.
+        $embedded = [];
+        $logoHtml = '';
+        $logoFile = self::settings($tenantId)['logo_path'] ? InvoicePdfService::logoDir() . '/' . basename((string) self::settings($tenantId)['logo_path']) : null;
+        if ($logoFile && is_file($logoFile)) {
+            $embedded[] = ['cid' => 'company-logo', 'content' => (string) file_get_contents($logoFile), 'name' => 'logo.' . pathinfo($logoFile, PATHINFO_EXTENSION), 'mime' => (new \finfo(FILEINFO_MIME_TYPE))->file($logoFile) ?: 'image/png'];
+            $logoHtml = '<div style="margin:0 0 20px"><img src="cid:company-logo" alt="" style="max-height:60px;max-width:220px;border:0"></div>';
+        }
+        $html = $logoHtml . '<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1e293b">'
             . preg_replace('~(https?://[^\s<]+)~', '<a href="$1">$1</a>', nl2br(htmlspecialchars($body, ENT_QUOTES, 'UTF-8')))
             . '</div><img src="' . htmlspecialchars(self::publicUrl($inv, '/p.gif'), ENT_QUOTES) . '" width="1" height="1" alt="" style="display:block;border:0">';
         $tenant = Db::one('SELECT * FROM bookkeeping_tenants WHERE id = ?', [$tenantId]);
@@ -737,7 +750,8 @@ final class InvoiceService
             $tenant['name'],
             (string) $tenant['email'],
             $bcc,
-            $html
+            $html,
+            $embedded
         );
         self::logEvent($inv + ['tenant_id' => $tenantId], 'emailed', implode(', ', $recipients));
         Db::update('bookkeeping_invoices', ['sent_at' => gmdate('Y-m-d H:i:s'), 'sent_to' => mb_substr(implode(', ', $recipients), 0, 500)], ['id' => $id, 'tenant_id' => $tenantId]);

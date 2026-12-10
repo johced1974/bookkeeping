@@ -44,7 +44,7 @@ final class MailService
      * @param array<array{name:string,content:string,mime:string}> $attachments
      * @return string transport used
      */
-    public static function send(array $to, string $subject, string $text, array $attachments = [], string $fromName = '', string $replyTo = '', array $bcc = [], ?string $html = null): string
+    public static function send(array $to, string $subject, string $text, array $attachments = [], string $fromName = '', string $replyTo = '', array $bcc = [], ?string $html = null, array $embedded = []): string
     {
         if (!self::enabled()) {
             throw new \App\Core\ValidationException('inv.error_mail_not_configured');
@@ -84,6 +84,9 @@ final class MailService
         } else {
             $m->isHTML(false);
             $m->Body = $text;
+        }
+        foreach ($embedded as $img) {
+            $m->addStringEmbeddedImage($img['content'], $img['cid'], $img['name'], PHPMailer::ENCODING_BASE64, $img['mime']);
         }
         foreach ($attachments as $a) {
             $m->addStringAttachment($a['content'], $a['name'], PHPMailer::ENCODING_BASE64, $a['mime']);
