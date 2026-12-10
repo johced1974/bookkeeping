@@ -468,6 +468,13 @@ a.kpi:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -16px rgba(15
 tr[hidden] { display: none; }
 @media (max-width: 640px) { .admin-search input, .admin-filter select { min-width: 0; width: 100%; } .admin-tools, .admin-search, .admin-filter { width: 100%; } .admin-chip small { display: none; } }
 
+.ico-trash{--i:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%206h18M8%206V4h8v2M6%206l1%2014h10l1-14M10%2011v6M14%2011v6%22/%3E%3C/svg%3E")}
+.icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; transition: background .15s, color .15s, border-color .15s; vertical-align: middle; }
+.icon-btn .ico { width: 16px; height: 16px; flex-basis: 16px; }
+.icon-btn-danger:hover { background: #fef2f2; border-color: #fecaca; color: #dc2626; box-shadow: 0 4px 10px -6px rgba(220,38,38,.6); }
+.row-delete { display: inline; margin-left: 6px; }
+.btn-danger-text .ico { width: 15px; height: 15px; flex-basis: 15px; margin-right: 6px; }
+
 /* Test companies */
 .badge-test { background: linear-gradient(135deg, #f59e0b, #f97316); color: #fff; font-size: 10px; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; vertical-align: middle; box-shadow: 0 2px 6px rgba(249,115,22,.35); }
 .test-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding: 10px 16px; border-radius: 12px; background: linear-gradient(135deg, #fff7ed, #ffedd5); border: 1px solid #fed7aa; color: #9a3412; font-weight: 550; box-shadow: 0 4px 14px rgba(249,115,22,.10); }

@@ -112,8 +112,8 @@ foreach (['saving', 'saved', 'save_failed', 'not_saved_unbalanced', 'offline', '
           <?php if ($v && App\Core\Tenant::canWrite()): ?>
             <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/copy')) ?>"><?= csrf_field() ?><button class="btn btn-ghost"><?= e(t('vouchers.copy')) ?></button></form>
           <?php endif; ?>
-          <?php if ($v && $state['status'] === 'draft' && !$readonly): ?>
-            <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/delete')) ?>" data-confirm="<?= e(t('vouchers.confirm_delete')) ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-danger-text"><?= e(t('vouchers.delete_draft')) ?></button></form>
+          <?php if ($state['status'] === 'draft' && !$readonly): ?>
+            <form method="post" action="<?= $v ? e(url('vouchers/' . $v['id'] . '/delete')) : '' ?>" data-delete-draft data-base="<?= e(url('vouchers')) ?>" data-confirm="<?= e(t('vouchers.confirm_delete')) ?>"<?= $v ? '' : ' hidden' ?>><?= csrf_field() ?><button class="btn btn-ghost btn-danger-text"><i class="ico ico-trash"></i><?= e(t('vouchers.delete_draft')) ?></button></form>
           <?php endif; ?>
           <?php if ($v && $state['status'] === 'posted' && !$v['reversed_by_voucher_id'] && !$v['reverses_voucher_id'] && App\Core\Tenant::canWrite()): ?>
             <form method="post" action="<?= e(url('vouchers/' . $v['id'] . '/reverse')) ?>" class="inline-form" data-confirm="<?= e(t('vouchers.confirm_reverse')) ?>"><?= csrf_field() ?>

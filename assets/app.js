@@ -28,6 +28,12 @@
     },
   };
 
+  // Draft delete button in the editor appears as soon as autosave has created the draft.
+  function showDeleteDraft(id) {
+    const f = document.querySelector('form[data-delete-draft]');
+    if (f && id) { f.action = f.dataset.base + '/' + id + '/delete'; f.hidden = false; }
+  }
+
   // ---------- Generic behaviours ----------
   // Quick text filter for admin tables: <input data-table-filter="#table-id">
   document.addEventListener('input', (e) => {
@@ -288,6 +294,7 @@
         if (!state.id) {
           state.id = r.id;
           history.replaceState(null, '', r.url);
+          showDeleteDraft(r.id);
           $('[data-dropzone]', root)?.classList.remove('disabled');
         }
         state.revision = r.revision;
@@ -576,7 +583,7 @@
       // Create an empty draft so the receipt can be attached first.
       const p = payload();
       const r = await api('/api/vouchers', p);
-      state.id = r.id; state.revision = r.revision; history.replaceState(null, '', r.url);
+      state.id = r.id; state.revision = r.revision; history.replaceState(null, '', r.url); showDeleteDraft(r.id);
     }
     for (const f of files) {
       const temp = attItem({ name: f.name, size: f.size });
