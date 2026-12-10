@@ -58,7 +58,7 @@ $addr = array_filter([$tenant['address_line1'], $tenant['address_line2'], trim($
     .dl-bar { flex-direction: column; gap: 8px; padding: 10px; }
     body.has-bar { margin-top: 96px; }
   }
-  html { background: #e2e8f0; }
+  html { background: #e2e8f0; overflow-y: auto; }
   /* Screen view = one A4 sheet (210 x 297 mm at 96 dpi), footer at the bottom */
   body { box-sizing: border-box; max-width: 794px; min-height: 1123px; display: flex; flex-direction: column; margin: 24px auto; background: #fff; padding: 48px 40px 30px; box-shadow: 0 10px 40px rgba(15,23,42,.18); border-radius: 4px; position: relative; overflow: hidden; }
   body > * { flex-shrink: 0; }
