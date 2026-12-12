@@ -41,7 +41,10 @@ final class Request
     public function header(string $name): ?string
     {
         $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
-        return $this->server[$key] ?? null;
+        // Under PHP-FPM/CGI (one.com) Apache only hands the Authorization header to PHP when
+        // .htaccess forwards it, and after the front-controller rewrite it arrives as
+        // REDIRECT_HTTP_AUTHORIZATION. Without this fallback every API call looks keyless (401).
+        return $this->server[$key] ?? $this->server['REDIRECT_' . $key] ?? null;
     }
 
     public function wantsJson(): bool
