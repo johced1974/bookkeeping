@@ -169,6 +169,9 @@ $r->get('/api/v1/accounts', [Api::class, 'accounts']);
 $r->post('/api/v1/vouchers', [Api::class, 'createVoucher']);
 $r->get('/api/v1/vouchers', [Api::class, 'findVoucher']);
 $r->get('/api/v1/vouchers/{id}', [Api::class, 'getVoucher']);
+$r->post('/api/v1/invoices', [Api::class, 'createInvoice']);
+$r->get('/api/v1/invoices', [Api::class, 'findInvoice']);
+$r->get('/api/v1/invoices/{id}', [Api::class, 'getInvoice']);
 
 $r->get('/admin', [Admin::class, 'index']);
 $r->get('/admin/clients', [Admin::class, 'clients']);

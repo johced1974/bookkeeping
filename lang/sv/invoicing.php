@@ -88,4 +88,13 @@ return [
     'email.due' => 'Förfallodatum', 'email.ocr' => 'OCR-nummer', 'email.reply_hint' => 'Frågor om fakturan? Svara direkt på det här mejlet.',
     'email.preheader' => 'Faktura från {company} på {amount}, förfaller {due}.', 'email.preheader_credit' => 'Kreditfaktura från {company} på {amount}.',
     'vouchers.source_invoice' => 'Kundfaktura', 'vouchers.source_invoice_payment' => 'Inbetalning',
+    // Fakturor via API och webhooks
+    'api.allow_invoices' => 'Får skapa och läsa kundfakturor', 'api.invoices_badge' => 'Fakturor',
+    'api.webhook_url' => 'Webhook-adress (valfritt)', 'api.webhook_help' => 'Hit skickas ett meddelande när en faktura som systemet har skapat blir betald.',
+    'api.webhook_invalid' => 'Webhook-adressen måste vara en fullständig https-adress.',
+    'api.inv_external_id' => 'external_id saknas. Det behövs för att samma faktura aldrig ska skapas två gånger.',
+    'api.inv_customer_id' => 'Kunden måste ha external_id eller org_nr, annars går den inte att känna igen nästa gång.',
+    'api.inv_price' => 'Rad {row}: ange price eller price_incl_vat.',
+    'api.inv_total' => 'Fakturan blir {total}, inte {expected} som angavs i expected_total. Ingen faktura skapades.',
+    'api.inv_busy' => 'Ett annat anrop pågår. Försök igen.',
 ];

@@ -12,7 +12,7 @@ use App\Core\ValidationException;
 final class ApiKeyService
 {
     /** @return array{id:int, key:string} */
-    public static function create(int $tenantId, string $name, bool $allowPost, string $series = 'A'): array
+    public static function create(int $tenantId, string $name, bool $allowPost, string $series = 'A', bool $allowInvoices = false, string $webhookUrl = ''): array
     {
         $name = trim($name);
         if ($name === '') {
@@ -21,6 +21,7 @@ final class ApiKeyService
         if (!Db::value('SELECT 1 FROM bookkeeping_voucher_series WHERE tenant_id = ? AND code = ?', [$tenantId, $series])) {
             throw new ValidationException('error.invalid_series');
         }
+        $webhookUrl = WebhookService::validateUrl($webhookUrl);
         $key = 'bk_' . bin2hex(random_bytes(24));
         $id = Db::insert('bookkeeping_api_keys', [
             'tenant_id' => $tenantId,
@@ -28,10 +29,12 @@ final class ApiKeyService
             'key_prefix' => substr($key, 0, 11),
             'key_hash' => hash('sha256', $key),
             'allow_post' => $allowPost ? 1 : 0,
+            'allow_invoices' => $allowInvoices ? 1 : 0,
+            'webhook_url' => $webhookUrl !== '' ? $webhookUrl : null,
             'default_series' => $series,
             'created_by' => Auth::id(),
         ]);
-        Audit::log($tenantId, 'api_key', $id, 'created', null, ['name' => $name, 'allow_post' => $allowPost]);
+        Audit::log($tenantId, 'api_key', $id, 'created', null, ['name' => $name, 'allow_post' => $allowPost, 'allow_invoices' => $allowInvoices, 'webhook_url' => $webhookUrl]);
         return ['id' => $id, 'key' => $key];
     }
 

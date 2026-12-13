@@ -77,3 +77,16 @@ try {
 }
 
 $res->send();
+
+// Webhooks to external systems (e.g. "invoice paid") go out after the visitor has got the page.
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+if (function_exists('fastcgi_finish_request')) {
+    fastcgi_finish_request();
+}
+try {
+    \App\Services\WebhookService::deliverPending();
+} catch (Throwable $e) {
+    error_log('[bookkeeping] webhooks: ' . $e->getMessage()); // e.g. before migration 060
+}

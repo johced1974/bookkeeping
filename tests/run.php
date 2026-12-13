@@ -16,7 +16,7 @@ App::boot($root, [
     'app_url' => 'http://localhost/bookkeeping',
     'db' => [
         'host' => getenv('BOOKKEEPING_TEST_DB_HOST') ?: '127.0.0.1',
-        'port' => 3306,
+        'port' => (int) (getenv('BOOKKEEPING_TEST_DB_PORT') ?: 3306),
         'name' => getenv('BOOKKEEPING_TEST_DB_NAME') ?: 'bookkeeping_test',
         'user' => getenv('BOOKKEEPING_TEST_DB_USER') ?: 'bk',
         'pass' => getenv('BOOKKEEPING_TEST_DB_PASS') ?: 'bkdev',

@@ -81,6 +81,7 @@
     tr.innerHTML = rowHtml();
     for (const k of ['product_id', 'description', 'quantity', 'unit', 'price']) $(`[data-k=${k}]`, tr).value = d[k] ?? '';
     $('[data-k=vat_rate]', tr).value = String(d.vat_rate ?? 25);
+    tr.dataset.account = d.account || ''; // sales account chosen through the API; follows the row
     tbody.appendChild(tr);
     autoGrow($('[data-k=description]', tr));
     return tr;
@@ -91,6 +92,7 @@
     return $$('tr', tbody).map((tr) => {
       const o = {};
       for (const k of ['product_id', 'description', 'quantity', 'unit', 'price', 'vat_rate']) o[k] = $(`[data-k=${k}]`, tr).value;
+      o.account = tr.dataset.account || '';
       return o;
     });
   }
@@ -211,6 +213,7 @@
   });
   root.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.matches('[data-k=product_id], [data-k=vat_rate]')) t.closest('tr').dataset.account = '';
     if (t.matches('[data-k=product_id]')) {
       const p = products.get(t.value), tr = t.closest('tr');
       if (p) {

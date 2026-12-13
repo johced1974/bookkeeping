@@ -150,6 +150,16 @@ final class InvoiceService
         };
     }
 
+    /**
+     * The sales account of a saved row when it was chosen for that row (through the API) rather than given by the
+     * product, the VAT rate or the customer's country. It has to follow the row when the invoice is edited or credited.
+     */
+    public static function customAccount(array $row): string
+    {
+        $acc = (int) $row['account_number'];
+        return $row['product_id'] || !$acc || in_array($acc, [3001, 3002, 3003, 3004, 3105, 3108, 3305, 3308], true) ? '' : (string) $acc;
+    }
+
     /** Quantity for display: 1250 -> "12,5", 200 -> "2". */
     public static function formatQty(int $centi): string
     {
@@ -217,6 +227,7 @@ final class InvoiceService
             $products[(int) $p['id']] = $p;
         }
         $rows = [];
+        $hasAccount = fn (int $n) => (bool) Db::value('SELECT 1 FROM bookkeeping_accounts WHERE tenant_id = ? AND number = ?', [$tenantId, $n]);
         foreach (array_values((array) ($in['rows'] ?? [])) as $r) {
             $pid = (int) ($r['product_id'] ?? 0);
             $product = $products[$pid] ?? null;
@@ -233,6 +244,10 @@ final class InvoiceService
             if ($vatType !== 'se' || !$vatRegistered) {
                 $rate = 0;
             }
+            $account = $product ? $product['account_number'] : ((int) ($r['account'] ?? 0) ?: null);
+            if (!$product && $account !== null && !$hasAccount($account)) {
+                $account = null;
+            }
             $qty ??= 100;
             $price ??= 0;
             $rows[] = [
@@ -242,7 +257,7 @@ final class InvoiceService
                 'unit' => mb_substr(trim((string) ($r['unit'] ?? ($product['unit'] ?? ''))), 0, 20),
                 'unit_price_ore' => $price,
                 'vat_rate' => $rate,
-                'account_number' => self::salesAccount($vatType, $rate, $product['kind'] ?? 'service', $product && $product['account_number'] !== null ? (int) $product['account_number'] : null),
+                'account_number' => self::salesAccount($vatType, $rate, $product['kind'] ?? 'service', $account !== null ? (int) $account : null),
                 'net_ore' => self::rowNet($qty, $price),
             ];
         }
@@ -610,8 +625,12 @@ final class InvoiceService
                 return;
             }
             Db::run('DELETE FROM bookkeeping_invoice_payments WHERE id = ?', [$paymentId]);
+            $wasPaid = Db::value('SELECT status FROM bookkeeping_invoices WHERE id = ?', [$p['invoice_id']]) === 'paid';
             Db::run("UPDATE bookkeeping_invoices SET paid_ore = paid_ore - ?, status = IF(status = 'paid', 'issued', status) WHERE id = ? AND tenant_id = ?", [(int) $p['amount_ore'], $p['invoice_id'], $tenantId]);
             Audit::log($tenantId, 'invoice', (int) $p['invoice_id'], 'payment_removed', $p, null);
+            if ($wasPaid) {
+                WebhookService::queue($tenantId, self::find($tenantId, (int) $p['invoice_id']), 'invoice.reopened');
+            }
         });
     }
 
@@ -619,6 +638,10 @@ final class InvoiceService
     {
         Db::run('UPDATE bookkeeping_invoices SET paid_ore = paid_ore + ?, status = IF(paid_ore = total_ore, \'paid\', status) WHERE id = ? AND tenant_id = ?', [$amountOre, $id, $tenantId]);
         // MariaDB evaluates SET left to right, so status sees the new paid_ore.
+        $inv = self::find($tenantId, $id);
+        if ($inv['status'] === 'paid') {
+            WebhookService::queue($tenantId, $inv, 'invoice.' . InvoiceApiService::out($inv)['status']);
+        }
     }
 
     /** Offset an issued credit invoice against the invoice it credits (no money moves, no voucher). */
@@ -659,6 +682,7 @@ final class InvoiceService
             'unit' => $r['unit'],
             'price' => Money::toDecimal((int) $r['unit_price_ore']),
             'vat_rate' => (int) $r['vat_rate'],
+            'account' => self::customAccount($r),
         ], $inv['rows']);
         $id2 = self::createDraft($tenantId, [
             'customer_id' => $inv['customer_id'],

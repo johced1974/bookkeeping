@@ -87,4 +87,13 @@ return [
     'email.due' => 'Due date', 'email.ocr' => 'Reference (OCR)', 'email.reply_hint' => 'Questions about the invoice? Just reply to this e-mail.',
     'email.preheader' => 'Invoice from {company} for {amount}, due {due}.', 'email.preheader_credit' => 'Credit note from {company} for {amount}.',
     'vouchers.source_invoice' => 'Customer invoice', 'vouchers.source_invoice_payment' => 'Payment received',
+    // Invoices through the API and webhooks
+    'api.allow_invoices' => 'May create and read customer invoices', 'api.invoices_badge' => 'Invoices',
+    'api.webhook_url' => 'Webhook address (optional)', 'api.webhook_help' => 'Gets a message when an invoice created by this system is paid.',
+    'api.webhook_invalid' => 'The webhook address must be a full https address.',
+    'api.inv_external_id' => 'external_id is missing. It is needed so that the same invoice is never created twice.',
+    'api.inv_customer_id' => 'The customer needs external_id or org_nr, otherwise it cannot be recognised next time.',
+    'api.inv_price' => 'Row {row}: give price or price_incl_vat.',
+    'api.inv_total' => 'The invoice would be {total}, not {expected} as given in expected_total. No invoice was created.',
+    'api.inv_busy' => 'Another call is in progress. Try again.',
 ];
