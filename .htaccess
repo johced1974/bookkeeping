@@ -4,6 +4,10 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # PHP-FPM/CGI drops the Authorization header unless it is passed on explicitly.
+    # The API (Authorization: Bearer bk_...) depends on it. See Request::header().
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
     # Static assets are served directly
     RewriteRule ^assets/ - [L]
     # Everything else goes to the front controller (this also hides src/, config.php, storage/ ...)
