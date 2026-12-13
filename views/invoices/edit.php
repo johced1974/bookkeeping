@@ -25,6 +25,7 @@ $state = [
         'unit' => $r['unit'],
         'price' => Money::format((int) $r['unit_price_ore']),
         'vat_rate' => (int) $r['vat_rate'],
+        'account' => \App\Services\InvoiceService::customAccount($r),
     ], $i['rows']) : [],
     'customers' => $customerMap,
     'products' => array_map(fn ($p) => App\Controllers\InvoiceController::productJson($p), $products),

@@ -81,6 +81,31 @@ curl -X POST https://www.cass.se/bookkeeping/api/v1/vouchers \
 - `201` with the voucher (`number` e.g. `A17`). Retrying the same `source` + `external_id` returns `200` with `idempotent_replay: true` and never books twice.
 - `"post": false` creates a draft for review.
 - Optional `attachments: [{filename, content_base64}]`.
+### Invoices
+
+A key marked "May create and read customer invoices" can run invoicing without anyone touching the bookkeeping:
+
+```bash
+curl -X POST https://www.cass.se/bookkeeping/api/v1/invoices \
+  -H "Authorization: Bearer bk_..." -H "Content-Type: application/json" \
+  -d '{"source":"booking-app","external_id":"order-10234","issue":true,"send":true,
+       "customer":{"external_id":"customer-77","name":"Anna Andersson","email":"anna@example.com",
+                   "address_line1":"Storgatan 1","postal_code":"111 22","city":"Stockholm"},
+       "payment_terms":14,"expected_total":1250,
+       "rows":[{"description":"Konsultation","quantity":1,"price_incl_vat":1250,"vat_rate":25}]}'
+```
+
+- `issue` (default true) numbers and books the invoice; false leaves a draft. `send` (default false) e-mails it. If the e-mail fails the invoice stands, `email_error` says why, and the same call again retries the e-mail only.
+- `external_id` is required. The same `source` + `external_id` returns the existing invoice with `200` and `idempotent_replay: true`.
+- **Customer**: needs `external_id` or `org_nr`. Found by `external_id` (details are updated), else by `org_nr` (linked, empty details filled in), else created. Also: `vat_number`, `phone`, `address_line2`, `country`, `vat_type` (se/eu/export), `language`, `payment_terms`, `their_reference`.
+- **Rows**: `description`, `quantity`, `unit`, `price` (excl. VAT) or `price_incl_vat`, `vat_rate`, and optionally `account` (3000–3999). Also on the invoice: `invoice_date`, `due_date`, `delivery_date`, `our_reference`, `their_reference`, `notes`.
+- `expected_total`: if the invoice would be for another amount, nothing is created (`422`).
+- `GET /api/v1/invoices/{id}` and `GET /api/v1/invoices?source=..&external_id=..` return `status` (`draft`, `issued`, `paid`, `credited`), `number`, `ocr`, `total`, `paid`, `remaining`, `paid_date` and `public_url` (the customer's link).
+
+**Webhook**: the address on the key gets `{"id","event","invoice"}` on `invoice.paid`, `invoice.credited` (settled by a credit invoice, no money received) and `invoice.reopened` (a payment was removed). Answer 2xx; otherwise it is retried for about three days, when the app has traffic. Check `X-Bookkeeping-Signature` = HMAC-SHA256 of the raw body with `sha256(API key)` (hex) as the secret.
+
+### Other endpoints
+
 - `GET /api/v1/vouchers/{id}`, `GET /api/v1/vouchers?source=..&external_id=..`, `GET /api/v1/accounts`, `GET /api/v1/company`.
 
 ## Bookkeeping rules implemented (Bokföringslagen)

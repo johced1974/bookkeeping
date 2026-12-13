@@ -95,7 +95,7 @@ final class Tenant
     public static function moduleForPath(string $path): ?string
     {
         $p = '/' . trim($path, '/');
-        foreach (['/invoices', '/customers', '/products', '/api/invoices', '/api/customers', '/api/products'] as $pre) {
+        foreach (['/invoices', '/customers', '/products', '/api/invoices', '/api/v1/invoices', '/api/customers', '/api/products'] as $pre) {
             if ($p === $pre || str_starts_with($p, $pre . '/')) {
                 return 'invoicing';
             }

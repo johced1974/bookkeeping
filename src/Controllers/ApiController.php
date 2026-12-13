@@ -13,6 +13,8 @@ use App\Services\AccountService;
 use App\Services\ApiKeyService;
 use App\Services\AttachmentService;
 use App\Services\FiscalYearService;
+use App\Services\InvoiceApiService;
+use App\Services\InvoiceService;
 use App\Services\VoucherService;
 
 /**
@@ -159,6 +161,52 @@ final class ApiController extends Controller
         return Response::json($this->out(VoucherService::find(Tenant::id(), (int) $id)));
     }
 
+    // ---- Invoices (automatic invoicing) ----
+
+    private function authInvoices(Request $r): void
+    {
+        $this->auth($r);
+        if (empty($this->key['allow_invoices'])) {
+            throw new HttpException(403, 'This API key may not handle invoices');
+        }
+    }
+
+    /**
+     * Create an invoice, and the customer if it does not exist. Body: see README ("Invoices").
+     * The same (source, external_id) is idempotent: the existing invoice is returned with 200.
+     */
+    public function createInvoice(Request $r): Response
+    {
+        $this->authInvoices($r);
+        $res = InvoiceApiService::create(Tenant::id(), $r->post, (int) $this->key['id']);
+        $out = InvoiceApiService::out($res['invoice']);
+        if ($res['email_error'] !== null) {
+            $out['email_error'] = $res['email_error'];
+        }
+        return Response::json($res['replay'] ? $out + ['idempotent_replay' => true] : $out, $res['replay'] ? 200 : 201);
+    }
+
+    public function getInvoice(Request $r): Response
+    {
+        $this->authInvoices($r);
+        return $this->invoiceJson($this->intParam($r, 'id'));
+    }
+
+    public function findInvoice(Request $r): Response
+    {
+        $this->authInvoices($r);
+        return $this->invoiceJson(InvoiceApiService::findId(Tenant::id(), InvoiceApiService::source($r->query), (string) $r->input('external_id', '')));
+    }
+
+    private function invoiceJson(?int $id): Response
+    {
+        $inv = $id ? InvoiceService::find(Tenant::id(), $id) : null;
+        if (!$inv) {
+            throw new HttpException(404);
+        }
+        return Response::json(InvoiceApiService::out($inv));
+    }
+
     private function out(array $v): array
     {
         return [
@@ -195,7 +243,7 @@ final class ApiController extends Controller
     {
         $this->tenant();
         Tenant::requireOwner();
-        $k = ApiKeyService::create(Tenant::id(), (string) $r->input('name', ''), (bool) $r->input('allow_post'), (string) $r->input('series', 'A'));
+        $k = ApiKeyService::create(Tenant::id(), (string) $r->input('name', ''), (bool) $r->input('allow_post'), (string) $r->input('series', 'A'), (bool) $r->input('allow_invoices'), (string) $r->input('webhook_url', ''));
         $_SESSION['new_api_key'] = $k['key'];
         return $this->redirect('company/api');
     }
