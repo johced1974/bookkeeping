@@ -144,6 +144,61 @@ final class VatReportService
         });
     }
 
+    /**
+     * Box number => element name in Skatteverket's eSKDUpload 6.0 DTD, in the DTD's element order
+     * (the order is part of the DTD, so a file with the elements in another order is invalid).
+     * Box 49 (MomsBetala) is signed: negative means VAT to be refunded. There is no separate refund element.
+     */
+    public const ESKD_ELEMENTS = [
+        '05' => 'ForsMomsEjAnnan', '06' => 'UttagMoms', '07' => 'UlagMargbesk', '08' => 'HyrinkomstFriv',
+        '20' => 'InkopVaruAnnatEg', '21' => 'InkopTjanstAnnatEg', '22' => 'InkopTjanstUtomEg',
+        '23' => 'InkopVaruSverige', '24' => 'InkopTjanstSverige', '50' => 'MomsUlagImport',
+        '35' => 'ForsVaruAnnatEg', '36' => 'ForsVaruUtomEg', '37' => 'InkopVaruMellan3p', '38' => 'ForsVaruMellan3p',
+        '39' => 'ForsTjSkskAnnatEg', '40' => 'ForsTjOvrUtomEg', '41' => 'ForsKopareSkskSverige', '42' => 'ForsOvrigt',
+        '10' => 'MomsUtgHog', '11' => 'MomsUtgMedel', '12' => 'MomsUtgLag',
+        '30' => 'MomsInkopUtgHog', '31' => 'MomsInkopUtgMedel', '32' => 'MomsInkopUtgLag',
+        '60' => 'MomsImportUtgHog', '61' => 'MomsImportUtgMedel', '62' => 'MomsImportUtgLag',
+        '48' => 'MomsIngAvdr', '49' => 'MomsBetala',
+    ];
+
+    private const ESKD_DOCTYPE = '<!DOCTYPE eSKDUpload PUBLIC "-//Skatteverket, Sweden//DTD Skatteverket eSKDUpload-DTD Version 6.0//SV" '
+        . '"https://www.skatteverket.se/download/18.3f4496fd14864cc5ac99cb1/1415022101213/eSKDUpload_6p0.dtd">';
+
+    /**
+     * The VAT return as a file for Skatteverket's e-service "Lämna momsdeklaration" (upload file, then sign there).
+     * Period = YYYYMM of the period's last month (also for quarters and years). OrgNr = NNNNNN-NNNN.
+     * Empty boxes are left out; box 49 is always written, also when it is 0.
+     */
+    public static function eskdXml(string $orgNr, string $periodEnd, array $boxes): string
+    {
+        $digits = preg_replace('/\D/', '', $orgNr);
+        if (strlen($digits) === 12) {
+            $digits = substr($digits, 2); // 16NNNNNNNNNN / 19YYMMDDNNNN -> 10 digits
+        }
+        if (strlen($digits) !== 10) {
+            throw new ValidationException('error.vat_eskd_orgnr');
+        }
+        $lines = [
+            '<?xml version="1.0" encoding="ISO-8859-1"?>',
+            self::ESKD_DOCTYPE,
+            '<eSKDUpload Version="6.0">',
+            '  <OrgNr>' . substr($digits, 0, 6) . '-' . substr($digits, 6) . '</OrgNr>',
+            '  <Moms>',
+            '    <Period>' . (new \DateTimeImmutable($periodEnd))->format('Ym') . '</Period>',
+        ];
+        foreach (self::ESKD_ELEMENTS as $box => $element) {
+            $box = sprintf('%02d', $box); // PHP turns keys like '49' into ints, so compare as text
+            $amount = (int) ($boxes[$box] ?? $boxes[(int) $box] ?? 0);
+            if ($amount !== 0 || $box === '49') {
+                $lines[] = "    <$element>$amount</$element>";
+            }
+        }
+        $lines[] = '  </Moms>';
+        $lines[] = '</eSKDUpload>';
+        // Only digits and ASCII tags, so the text is already valid ISO-8859-1.
+        return implode("\r\n", $lines) . "\r\n";
+    }
+
     public static function returns(int $tenantId): array
     {
         return Db::all('SELECT r.*, v.series, v.number FROM bookkeeping_vat_returns r LEFT JOIN bookkeeping_vouchers v ON v.id = r.settlement_voucher_id WHERE r.tenant_id = ? ORDER BY r.period_start DESC', [$tenantId]);

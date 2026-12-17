@@ -60,3 +60,7 @@
 .links-card .link-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .links-card .unlink { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
 .links-card .unlink:hover { color: var(--red); }
+
+/* Filing deadlines on the dashboard: same card as supplier invoices, with buttons instead of a link. */
+.deadline-alert form { margin: 0; }
+.deadline-alert .btn { flex: none; }

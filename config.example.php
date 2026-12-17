@@ -52,6 +52,20 @@ return [
         'from_name' => 'Cass Bookkeeping',
     ],
 
+    // Daily reminders (deadlines to the company, payment reminders to customers). Let an external cron
+    // service (e.g. cron-job.org) open {app_url}/cron/reminders?key=<cron_key> once a day, around 07:00.
+    // Empty = the URL answers 404 and nothing is sent automatically. php -r "echo bin2hex(random_bytes(24));"
+    'cron_key' => '',
+
+    // SMS through Cellsynt, for reminders. Empty username = SMS off. originator: sender name, max 11 characters.
+    // transport 'log' writes to storage/logs/sms.log instead of sending (testing).
+    'sms' => [
+        'transport' => 'cellsynt',
+        'username' => '',
+        'password' => '',
+        'originator' => 'Cass',
+    ],
+
     // Where attachments are stored. Keep it outside the web root if the host allows.
     'storage_path' => __DIR__ . '/storage',
 ];

@@ -42,6 +42,10 @@ $r->post('/company/members', [Co::class, 'invite']);
 $r->post('/company/members/{id}/role', [Co::class, 'role']);
 $r->post('/company/members/{id}/remove', [Co::class, 'remove']);
 $r->get('/company/audit', [Co::class, 'audit']);
+$r->get('/company/reminders', [\App\Controllers\ReminderController::class, 'settings']);
+$r->post('/company/reminders', [\App\Controllers\ReminderController::class, 'save']);
+$r->post('/deadlines/done', [\App\Controllers\ReminderController::class, 'done']);
+$r->get('/cron/reminders', [\App\Controllers\ReminderController::class, 'cron']);
 
 $r->get('/years', [Y::class, 'index']);
 $r->post('/years', [Y::class, 'store']);
@@ -101,6 +105,7 @@ $r->post('/api/attachments/{id}/delete', [V::class, 'deleteAttachment']);
 
 $r->get('/reports', [Rep::class, 'index']);
 $r->get('/reports/vat', [Rep::class, 'vat']);
+$r->get('/reports/vat/file', [Rep::class, 'vatFile']);
 $r->post('/reports/vat/settle', [Rep::class, 'settleVat']);
 $r->get('/reports/trial-balance', [Rep::class, 'trialBalance']);
 $r->get('/reports/ledger', [Rep::class, 'ledger']);

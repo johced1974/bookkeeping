@@ -15,6 +15,23 @@ foreach ($monthly as $m) { $maxBar = max($maxBar, abs((int) $m['revenue']), abs(
   </div>
 </div>
 
+<?php if (!empty($deadlines)): ?>
+<link rel="stylesheet" href="<?= e(asset('supplier.css')) ?>">
+<?php foreach ($deadlines as $d): ?>
+<div class="sinv-alert deadline-alert<?= $d['days_left'] < 0 ? ' late' : '' ?>">
+  <span class="sinv-alert-ico"><?= $d['days_left'] < 0 ? '⚠' : '📅' ?></span>
+  <span class="sinv-alert-text">
+    <strong><?= e($d['label']) ?></strong>
+    <span><?= e($d['days_left'] < 0 ? t('rem.late_since', ['date' => $d['due'], 'n' => -$d['days_left']]) : ($d['days_left'] === 0 ? t('rem.due_today', ['date' => $d['due']]) : t('rem.due_in', ['date' => $d['due'], 'n' => $d['days_left']]))) ?></span>
+  </span>
+  <?php if ($d['url'] !== ''): ?><a class="btn btn-ghost btn-sm" href="<?= e(url($d['url'])) ?>"><?= e(t('rem.open')) ?></a><?php endif; ?>
+  <?php if (App\Core\Tenant::canWrite()): ?>
+  <form method="post" action="<?= e(url('deadlines/done')) ?>" data-confirm="<?= e(t('rem.confirm_done')) ?>"><?= csrf_field() ?><input type="hidden" name="ref" value="<?= e($d['ref']) ?>"><button class="btn btn-ghost btn-sm"><?= e(t('rem.done')) ?></button></form>
+  <?php endif; ?>
+</div>
+<?php endforeach; ?>
+<?php endif; ?>
+
 <?php if (!empty($sinv['overdue']) || !empty($sinv['due_soon'])): ?>
 <link rel="stylesheet" href="<?= e(asset('supplier.css')) ?>">
 <a class="sinv-alert<?= $sinv['overdue'] ? ' late' : '' ?>" href="<?= e(url('supplier-invoices', ['status' => $sinv['overdue'] ? 'overdue' : 'due_soon'])) ?>">
