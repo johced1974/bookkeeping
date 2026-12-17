@@ -108,6 +108,7 @@ $unmatchedCount = $tenant && Tenant::hasModule('bookkeeping') ? count(App\Servic
       <a class="nav-item<?= $path === '/company' ? ' active' : '' ?>" href="<?= e(url('company')) ?>"><i class="ico ico-building"></i><?= e(t('nav.company_info')) ?></a>
       <a class="nav-item<?= $active('/company/members') ?>" href="<?= e(url('company/members')) ?>"><i class="ico ico-users"></i><?= e(t('nav.members')) ?></a>
       <?php if ($modBk && App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/company/api') ?>" href="<?= e(url('company/api')) ?>"><i class="ico ico-plug"></i><?= e(t('nav.api')) ?></a><?php endif; ?>
+      <?php if (App\Core\Tenant::isOwner()): ?><a class="nav-item<?= $active('/company/reminders') ?>" href="<?= e(url('company/reminders')) ?>"><i class="ico ico-cal"></i><?= e(t('nav.reminders')) ?></a><?php endif; ?>
       <a class="nav-item<?= $active('/company/audit') ?>" href="<?= e(url('company/audit')) ?>"><i class="ico ico-shield"></i><?= e(t('nav.audit')) ?></a>
     </nav>
     <?php endif; ?>

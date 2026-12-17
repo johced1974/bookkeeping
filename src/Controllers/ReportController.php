@@ -63,6 +63,24 @@ final class ReportController extends Controller
         return $d->modify('first day of +2 months')->format('Y-m') . '-12';
     }
 
+    /** Download the VAT return as an eSKD file. A settled period uses the frozen boxes, so the file matches what was booked. */
+    public function vatFile(Request $r): Response
+    {
+        $tenant = $this->tenant();
+        $from = $this->date($r->input('from'), '');
+        $to = $this->date($r->input('to'), '');
+        if ($from === '' || $to === '' || $from > $to) {
+            throw new \App\Core\ValidationException('error.invalid_date');
+        }
+        $existing = VatReportService::existingReturn(Tenant::id(), $from, $to);
+        $boxes = $existing
+            ? (json_decode($existing['boxes_json'], true) ?: [])
+            : VatReportService::compute(Tenant::id(), $from, $to)['boxes'];
+        $xml = VatReportService::eskdXml((string) $tenant['org_nr'], $to, $boxes);
+        $name = 'momsdeklaration_' . preg_replace('/\D/', '', (string) $tenant['org_nr']) . '_' . substr(str_replace('-', '', $to), 0, 6) . '.xml';
+        return Response::download($xml, $name, 'application/xml; charset=ISO-8859-1');
+    }
+
     public function settleVat(Request $r): Response
     {
         $this->tenant();

@@ -51,7 +51,13 @@ final class DashboardController extends Controller
         $counts = Db::one('SELECT SUM(status = \'posted\') AS posted, SUM(status = \'draft\') AS drafts FROM bookkeeping_vouchers WHERE tenant_id = ? AND fiscal_year_id = ?', [$tid, $year['id']]);
         $sinv = \App\Services\SupplierInvoiceService::reminders($tid);
         $unmatched = count(\App\Services\PaymentLinkService::unmatched($tid));
-        return $this->view('dashboard', compact('tenant', 'year', 'income', 'cash', 'monthly', 'vat', 'currentVat', 'drafts', 'recent', 'counts', 'sinv', 'unmatched'));
+        // Filing deadlines within two weeks, or late and not done. Empty before migration 070 has run.
+        try {
+            $deadlines = array_values(array_filter(\App\Services\ReminderService::openDeadlines($tid, $today), fn ($d) => $d['days_left'] <= 14));
+        } catch (\PDOException) {
+            $deadlines = [];
+        }
+        return $this->view('dashboard', compact('tenant', 'year', 'income', 'cash', 'monthly', 'vat', 'currentVat', 'drafts', 'recent', 'counts', 'sinv', 'unmatched', 'deadlines'));
     }
 
     public function selectYear(Request $r): Response

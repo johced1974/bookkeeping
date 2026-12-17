@@ -57,7 +57,12 @@ $box = function (string $n) use ($b) { return $b[$n] ?? 0; };
           <button class="btn btn-primary btn-block"><?= e(t('vat.create_settlement')) ?></button>
         </form>
       <?php endif; ?>
-      <div class="soon"><span class="badge badge-violet"><?= e(t('common.coming')) ?></span> <?= e(t('vat.skv_export_soon')) ?></div>
+    </section>
+    <section class="card no-print">
+      <h3><?= e(t('vat.skv_file')) ?></h3>
+      <p class="muted small"><?= e(t($existing ? 'vat.skv_file_desc' : 'vat.skv_file_desc_unsettled')) ?></p>
+      <a class="btn btn-primary btn-block" href="<?= e(url('reports/vat/file', ['from' => $from, 'to' => $to])) ?>">⬇ <?= e(t('vat.skv_file_download')) ?></a>
+      <p class="muted small"><a href="https://www.skatteverket.se/foretag/moms/deklareramoms" target="_blank" rel="noopener"><?= e(t('vat.skv_file_where')) ?></a></p>
     </section>
     <section class="card">
       <h3><?= e(t('vat.accounts')) ?></h3>
